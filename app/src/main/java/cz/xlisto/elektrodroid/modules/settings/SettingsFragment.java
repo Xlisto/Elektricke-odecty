@@ -31,6 +31,7 @@ import cz.xlisto.elektrodroid.modules.widgets.WidgetUpdateManager;
 import cz.xlisto.elektrodroid.services.HdoAlarmScheduler;
 import cz.xlisto.elektrodroid.shp.ShPHdo;
 import cz.xlisto.elektrodroid.shp.ShPSettings;
+import cz.xlisto.elektrodroid.ui.FloatingNavNestedScrollListener;
 import cz.xlisto.elektrodroid.ui.OnPaddingChangeListener;
 
 
@@ -77,6 +78,7 @@ public class SettingsFragment extends Fragment implements OnPaddingChangeListene
         Spinner spAddButtonType = view.findViewById(R.id.spAddButtonType);
         MaterialSwitch switchShowBottomNavigation = view.findViewById(R.id.switchShowBottomNavigation);
         MaterialSwitch switchShowLeftNavigation = view.findViewById(R.id.switchShowLeftNavigation);
+        MaterialSwitch switchHideAppBarOnScroll = view.findViewById(R.id.switchHideAppBarOnScroll);
         MaterialSwitch switchAllowMobileData = view.findViewById(R.id.switchAllowMobileData);
         final ShPSettings shPSettings = new ShPSettings(requireContext());
 
@@ -160,6 +162,14 @@ public class SettingsFragment extends Fragment implements OnPaddingChangeListene
             notifySettingsChanged();
         });
 
+        if (switchHideAppBarOnScroll != null) {
+            switchHideAppBarOnScroll.setChecked(shPSettings.isHideAppBarOnScroll());
+            switchHideAppBarOnScroll.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                shPSettings.setHideAppBarOnScroll(isChecked);
+                notifySettingsChanged();
+            });
+        }
+
         switchAllowMobileData.setOnCheckedChangeListener((buttonView, isChecked) -> {
             shPSettings.set(ShPSettings.ALLOW_MOBILE_DATA, switchAllowMobileData.isChecked());
             notifySettingsChanged();
@@ -192,22 +202,16 @@ public class SettingsFragment extends Fragment implements OnPaddingChangeListene
 
     /**
      * Nastaví posluchač posunu nad {@link NestedScrollView}, který při posunu dolů přepíná
-     * spodní navigaci do kompaktního režimu a při návratu nahoru ji opět rozbalí.
+     * spodní navigaci do kompaktního režimu (a případně skryje AppBar) a při návratu nahoru vše opět rozbalí.
      */
     private void setupScrollListener() {
         if (scrollViewSettings == null) return;
-        final int thresholdPx = (int) (12 * getResources().getDisplayMetrics().density);
-        scrollViewSettings.setOnScrollChangeListener((NestedScrollView.OnScrollChangeListener) (v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
-            if (!(getActivity() instanceof MainActivity mainAct)) return;
-            if (scrollY == 0) {
-                mainAct.setBottomNavCompact(false);
-                return;
+        scrollViewSettings.setOnScrollChangeListener(new FloatingNavNestedScrollListener(compact -> {
+            if (getActivity() instanceof MainActivity mainAct) {
+                mainAct.setBottomNavCompact(compact);
             }
-            int dy = scrollY - oldScrollY;
-            if (Math.abs(dy) >= thresholdPx) {
-                mainAct.setBottomNavCompact(dy > 0);
-            }
-        });
+            return kotlin.Unit.INSTANCE;
+        }));
     }
 
 

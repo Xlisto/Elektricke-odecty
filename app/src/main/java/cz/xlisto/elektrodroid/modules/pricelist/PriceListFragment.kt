@@ -66,12 +66,13 @@ import kotlinx.coroutines.withContext
 import cz.xlisto.elektrodroid.MainActivity
 import cz.xlisto.elektrodroid.ui.FloatingNavScrollListener
 import cz.xlisto.elektrodroid.ui.OnPaddingChangeListener
+import cz.xlisto.elektrodroid.ui.OnTopBarOffsetChangeListener
 
 /**
  * Umožňuje procházet uložené ceníky, aplikovat filtry, importovat ceníky z PDF dokumentů
  * dodavatelů, mazat nevyužité či vybrané ceníky a vybírat ceníky pro porovnání nebo přiřazení k fakturám.
  */
-class PriceListFragment : Fragment(), OnPaddingChangeListener {
+class PriceListFragment : Fragment(), OnPaddingChangeListener, OnTopBarOffsetChangeListener {
 
     /**
      * Strana zobrazení v porovnávacím nebo dvoupanelovém režimu (např. v rozvržení na šířku).
@@ -467,6 +468,11 @@ class PriceListFragment : Fragment(), OnPaddingChangeListener {
             (activity as? MainActivity)?.setBottomNavCompact(compact)
         })
         priceListContainer = view.findViewById(R.id.llPriceListContainer)
+        priceListContainer.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if ((bottom - top) != (oldBottom - oldTop)) {
+                updateRecyclerViewPadding()
+            }
+        }
         cardTopInfo = view.findViewById(R.id.cardTopInfo)
         containerFilterBadge = view.findViewById(R.id.containerFilterBadge)
         ivFilterTypeIcon = view.findViewById(R.id.ivFilterTypeIcon)
@@ -684,24 +690,29 @@ class PriceListFragment : Fragment(), OnPaddingChangeListener {
         view?.setPadding(leftPaddingPx, 0, rightPaddingPx, 0)
 
         if (::priceListContainer.isInitialized) {
-            priceListContainer.setPadding(
-                0,
-                topPaddingPx,
-                0,
-                0
-            )
+            if (priceListContainer.paddingTop != topPaddingPx) {
+                priceListContainer.setPadding(0, topPaddingPx, 0, 0)
+            }
+            priceListContainer.translationY = -act.appBarHiddenOffsetPx.toFloat()
         }
 
         if (::cardTopInfo.isInitialized) {
             cardTopInfo.visibility = View.VISIBLE
         }
 
+        val headerHeight =
+            if (::priceListContainer.isInitialized && (priceListContainer.height > 0)) {
+                priceListContainer.height
+            } else {
+                topPaddingPx + (72 * density).toInt()
+            }
+
         rv.clipToPadding = false
         rv.setPadding(
             (5 * density).toInt(),
-            (4 * density).toInt(),
+            headerHeight + (4 * density).toInt(),
             (5 * density).toInt(),
-            bottomPaddingPx
+            bottomPaddingPx,
         )
         if (::fab.isInitialized) {
             UIHelper.updateFabPosition(fab, activity)
@@ -710,6 +721,11 @@ class PriceListFragment : Fragment(), OnPaddingChangeListener {
 
     override fun onPaddingChanged() {
         updateRecyclerViewPadding()
+    }
+
+    override fun onTopBarOffsetChanged(hiddenPx: Int) {
+        if (!isAdded || !::priceListContainer.isInitialized) return
+        priceListContainer.translationY = -hiddenPx.toFloat()
     }
 
     /**

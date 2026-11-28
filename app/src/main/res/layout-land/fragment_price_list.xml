@@ -15,10 +15,21 @@
         android:layout_weight="1"
         android:contentDescription="@string/description_price_list">
 
+        <cz.xlisto.elektrodroid.ownview.ContextMenuRecyclerView
+            android:id="@+id/rv_price_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:contentDescription="@string/description_price_list"
+            android:focusableInTouchMode="false"
+            android:scrollbars="vertical" />
+
         <LinearLayout
             android:id="@+id/llPriceListContainer"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_alignParentTop="true"
+            android:background="?android:colorBackground"
             android:orientation="vertical">
 
             <!-- Kompaktní horní informační panel a ovládání výběru -->
@@ -123,16 +134,6 @@
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
-
-            <cz.xlisto.elektrodroid.ownview.ContextMenuRecyclerView
-                android:id="@+id/rv_price_list"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:clipToPadding="false"
-                android:contentDescription="@string/description_price_list"
-                android:focusableInTouchMode="false"
-                android:scrollbars="vertical" />
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton

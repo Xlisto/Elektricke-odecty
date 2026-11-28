@@ -173,6 +173,23 @@
                 android:minHeight="48dp"
                 android:text="@string/show_nav" />
 
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchHideAppBarOnScroll"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="false"
+                android:minHeight="48dp"
+                android:text="@string/hide_app_bar_on_scroll" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="@string/hide_app_bar_on_scroll_description"
+                android:textAppearance="?attr/textAppearanceBodySmall" />
+
         </LinearLayout>
 
         <!-- ===== ODDĚLOVAČ ===== -->

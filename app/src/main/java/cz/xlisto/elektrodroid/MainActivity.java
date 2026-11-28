@@ -102,8 +102,10 @@ import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.google.android.material.color.MaterialColors;
 
+import cz.xlisto.elektrodroid.ui.AppBarScrollManager;
 import cz.xlisto.elektrodroid.ui.FloatingNavManager;
 import cz.xlisto.elektrodroid.ui.OnPaddingChangeListener;
+import cz.xlisto.elektrodroid.ui.OnTopBarOffsetChangeListener;
 
 /**
  * Hlavní aktivita aplikace Elektrodroid.
@@ -128,6 +130,7 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
     private View floatingNavCard;
     private View floatingLeftNavCard;
     private FloatingNavManager floatingNavManager;
+    private AppBarScrollManager appBarScrollManager;
     private BlurView blurView;
     private int statusBarInsetTop = 0;
     private int navBarInsetBottom = 0;
@@ -192,6 +195,15 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
         floatingNavCard = findViewById(R.id.floatingNavCard);
         floatingLeftNavCard = findViewById(R.id.floatingLeftNavCard);
         floatingNavManager = new FloatingNavManager(this, myBottomNavigationView, floatingNavCard);
+        appBarScrollManager = new AppBarScrollManager(
+                findViewById(R.id.appBarLayout),
+                findViewById(R.id.statusBarScrim),
+                hiddenPx -> {
+                    notifyTopBarOffsetChanged(hiddenPx);
+                    return kotlin.Unit.INSTANCE;
+                }
+        );
+        appBarScrollManager.setHideOnScrollEnabled(new ShPSettings(getApplicationContext()).isHideAppBarOnScroll());
         setupBlurView();
 
         updateAppBarBackgroundAndSystemBars();
@@ -223,8 +235,25 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
                 R.string.ano,
                 R.string.ano);
         drawerLayout.addDrawerListener(drawerToggle);
+        drawerLayout.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
+            @Override
+            public void onDrawerSlide(@NonNull View drawerView, float slideOffset) {
+                if (slideOffset > 0f) {
+                    showAppBar(true);
+                }
+            }
+
+
+            @Override
+            public void onDrawerOpened(@NonNull View drawerView) {
+                showAppBar(true);
+            }
+        });
         drawerToggle.syncState();
-        getSupportFragmentManager().addOnBackStackChangedListener(this::updateAppBarNavigationIcon);
+        getSupportFragmentManager().addOnBackStackChangedListener(() -> {
+            updateAppBarNavigationIcon();
+            showAppBar(true);
+        });
         getSupportFragmentManager().registerFragmentLifecycleCallbacks(new FragmentManager.FragmentLifecycleCallbacks() {
             @Override
             public void onFragmentViewCreated(@NonNull FragmentManager fm, @NonNull Fragment f, @NonNull View v, @Nullable Bundle savedInstanceState) {
@@ -662,6 +691,9 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
         if (appUpdateHelper != null) {
             appUpdateHelper.unregisterListener();
         }
+        if (appBarScrollManager != null) {
+            appBarScrollManager.release();
+        }
     }
 
 
@@ -836,6 +868,7 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         setConfiguration(newConfig);
+        showAppBar(false);
         setVisibilityNavigation();
     }
 
@@ -882,6 +915,9 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
         }
         if (myNavigationView != null) {
             myNavigationView.setVisibility(showLeftReplacement ? View.VISIBLE : View.GONE);
+        }
+        if (appBarScrollManager != null) {
+            appBarScrollManager.setHideOnScrollEnabled(shPSettings.isHideAppBarOnScroll());
         }
         notifyPaddingChanged();
     }
@@ -939,14 +975,51 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
 
 
     /**
-     * Přepne spodní plovoucí navigační panel do kompaktního nebo plného zobrazení.
+     * Přepne spodní plovoucí navigační panel do kompaktního nebo plného zobrazení
+     * a při zapnutém skrývání horní lišty synchronně skryje nebo zobrazí AppBar.
      *
-     * @param compact {@code true} pro kompaktní režim (bez popisků), {@code false} pro plnou výšku
+     * @param compact {@code true} pro kompaktní režim (bez popisků) a případné skrytí AppBaru,
+     *                {@code false} pro plnou výšku a zobrazení AppBaru
      */
     public void setBottomNavCompact(boolean compact) {
         if (floatingNavManager != null) {
             floatingNavManager.setCompact(compact);
         }
+        if (appBarScrollManager != null) {
+            appBarScrollManager.setHidden(compact, true);
+        }
+    }
+
+
+    /**
+     * Zobrazí horní AppBar zpět do výchozí polohy (např. při změně fragmentu nebo otevření menu).
+     *
+     * @param animate {@code true} pro plynulou animaci, {@code false} pro okamžité zobrazení
+     */
+    public void showAppBar(boolean animate) {
+        if (appBarScrollManager != null) {
+            appBarScrollManager.show(animate);
+        }
+    }
+
+
+    /**
+     * Vrátí aktuální zasunutí horního AppBaru v pixelech ({@code 0} při plném zobrazení).
+     *
+     * @return Zasunutí výšky toolbaru v pixelech
+     */
+    public int getAppBarHiddenOffsetPx() {
+        return appBarScrollManager != null ? appBarScrollManager.getCurrentHiddenOffsetPx() : 0;
+    }
+
+
+    /**
+     * Vrátí výšku horního systémového insetu (stavové lišty) v pixelech.
+     *
+     * @return Horní systémový inset v pixelech
+     */
+    public int getStatusBarInsetTop() {
+        return statusBarInsetTop;
     }
 
 
@@ -1084,6 +1157,12 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
 
         setupBlurView();
         updateFloatingNavigationSurfaceColors(isDarkTheme);
+        if (appBarScrollManager != null) {
+            int surfaceColor = appBarLayout != null
+                    ? MaterialColors.getColor(appBarLayout, com.google.android.material.R.attr.colorSurface, android.graphics.Color.WHITE)
+                    : MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurface, android.graphics.Color.WHITE);
+            appBarScrollManager.updateSurfaceColors(surfaceColor);
+        }
     }
 
 
@@ -1149,10 +1228,11 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
             );
         }
 
+        float density = getResources().getDisplayMetrics().density;
+        Toolbar tb = toolbar != null ? toolbar : findViewById(R.id.toolbar);
+        int toolbarHeight = (tb != null && tb.getHeight() > 0) ? tb.getHeight() : (int) (56 * density);
+
         if (blurView != null) {
-            float density = getResources().getDisplayMetrics().density;
-            Toolbar tb = toolbar != null ? toolbar : findViewById(R.id.toolbar);
-            int toolbarHeight = (tb != null && tb.getHeight() > 0) ? tb.getHeight() : (int) (56 * density);
             int totalHeight = statusBarInsetTop + toolbarHeight;
 
             ViewGroup.LayoutParams lp = blurView.getLayoutParams();
@@ -1160,6 +1240,9 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
                 lp.height = totalHeight;
                 blurView.setLayoutParams(lp);
             }
+        }
+        if (appBarScrollManager != null) {
+            appBarScrollManager.updateInsets(statusBarInsetTop, toolbarHeight);
         }
     }
 
@@ -1202,6 +1285,24 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
             if (f != null && f.isVisible()) {
                 if (f instanceof OnPaddingChangeListener) {
                     ((OnPaddingChangeListener) f).onPaddingChanged();
+                }
+            }
+        }
+    }
+
+
+    /**
+     * Upozorní všechny viditelné fragmenty implementující {@link OnTopBarOffsetChangeListener}
+     * na aktuální zasunutí horního AppBaru při posunu.
+     *
+     * @param hiddenPx Zasunutí výšky toolbaru v pixelech
+     */
+    private void notifyTopBarOffsetChanged(int hiddenPx) {
+        List<Fragment> fragments = getSupportFragmentManager().getFragments();
+        for (Fragment f : fragments) {
+            if (f != null && f.isVisible()) {
+                if (f instanceof OnTopBarOffsetChangeListener) {
+                    ((OnTopBarOffsetChangeListener) f).onTopBarOffsetChanged(hiddenPx);
                 }
             }
         }
@@ -1270,6 +1371,9 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
     public void updateToolbarForSelection(int selectedCount, boolean isMultiSelect, @Nullable Runnable cancelSelectionAction) {
         selectionNavigationActive = isMultiSelect;
         selectionNavigationAction = isMultiSelect ? cancelSelectionAction : null;
+        if (appBarScrollManager != null) {
+            appBarScrollManager.setLockedVisible(isMultiSelect);
+        }
 
         if (isMultiSelect) {
             toolbarTitle.setText(String.valueOf(selectedCount));

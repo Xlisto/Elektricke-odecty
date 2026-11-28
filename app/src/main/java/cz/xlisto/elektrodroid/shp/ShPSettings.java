@@ -16,6 +16,7 @@ public class ShPSettings extends ShP {
 
     public static final String SHOW_BOTTOM_NAVIGATION = "showBottomNavigation";
     public static final String SHOW_LEFT_NAVIGATION = "showLeftNavigation";
+    public static final String HIDE_APP_BAR_ON_SCROLL = "hideAppBarOnScroll";
     public static final String ALLOW_MOBILE_DATA = "allowMobileData";
     public static final String USE_HDO_SET_ALARM = "useHdoSetAlarm";
     public static final String USE_DYNAMIC_COLORS = "useDynamicColors";
@@ -73,6 +74,23 @@ public class ShPSettings extends ShP {
      */
     public void setAutoSetCurrentDateNewReading(boolean enabled) {
         set(AUTO_SET_CURRENT_DATE_NEW_READING, enabled);
+    }
+
+
+    /**
+     * Vrací, zda se má horní AppBar při posunu obsahu dolů automaticky skrývat.
+     * Výchozí hodnota {@code false} zachovává stávající pevný poloprůhledný AppBar.
+     */
+    public boolean isHideAppBarOnScroll() {
+        return get(HIDE_APP_BAR_ON_SCROLL, false);
+    }
+
+
+    /**
+     * Uloží předvolbu pro automatické skrývání horního AppBaru při posunu obsahu.
+     */
+    public void setHideAppBarOnScroll(boolean enabled) {
+        set(HIDE_APP_BAR_ON_SCROLL, enabled);
     }
 
 }

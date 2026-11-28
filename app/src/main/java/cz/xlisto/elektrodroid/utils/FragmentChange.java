@@ -46,8 +46,12 @@ public class FragmentChange {
         FragmentTransaction fragmentTransaction = fragmentManager.beginTransaction();
 
         switch (transaction) {
-            case MOVE ->
-                    fragmentTransaction.setCustomAnimations(R.anim.from_right, R.anim.to_left, R.anim.from_left, R.anim.to_right);
+            case MOVE -> {
+                fragmentTransaction.setCustomAnimations(R.anim.from_right, R.anim.to_left, R.anim.from_left, R.anim.to_right);
+                if (fa instanceof MainActivity mainActivity) {
+                    mainActivity.showAppBar(true);
+                }
+            }
             case ALPHA -> {
                 fragmentTransaction.setCustomAnimations(R.anim.show, R.anim.hide, R.anim.show, R.anim.hide);
                 fragmentManager.popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);//přesun na začátek

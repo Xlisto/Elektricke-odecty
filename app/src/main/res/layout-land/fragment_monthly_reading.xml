@@ -29,6 +29,14 @@
             style="@style/StyleTvAlert"
             android:text="@string/create_place" />
 
+        <cz.xlisto.elektrodroid.ownview.ContextMenuRecyclerView
+            android:id="@+id/rvMonthlyReading"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:contentDescription="@string/description_monthly_reading"
+            android:padding="5dp" />
+
         <!-- Sdílený stavový widget (stejný vizuál jako u faktur) pro bilanci filtrovaných odečtů. -->
         <TextView
             android:id="@+id/tvBalanceStatus"
@@ -44,14 +52,6 @@
             android:textColor="?attr/colorOnSurface"
             android:textStyle="bold"
             android:visibility="gone" />
-
-        <cz.xlisto.elektrodroid.ownview.ContextMenuRecyclerView
-            android:id="@+id/rvMonthlyReading"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_below="@id/tvBalanceStatus"
-            android:contentDescription="@string/description_monthly_reading"
-            android:padding="5dp" />
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/fab"

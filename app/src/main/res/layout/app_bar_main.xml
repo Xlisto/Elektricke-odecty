@@ -22,6 +22,16 @@
         android:clickable="false"
         android:focusable="false" />
 
+    <!-- Vrstva 2.5: Ochranný přechod pod stavovou lištou při skrytém AppBaru (edge-to-edge) -->
+    <View
+        android:id="@+id/statusBarScrim"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_alignParentTop="true"
+        android:alpha="0"
+        android:clickable="false"
+        android:focusable="false" />
+
     <!-- Vrstva 3: AppBarLayout & MaterialToolbar (horní vrstva s ostrými texty a ikonami) -->
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/appBarLayout"

@@ -45,6 +45,7 @@ import cz.xlisto.elektrodroid.models.SubscriptionPointModel;
 import cz.xlisto.elektrodroid.MainActivity;
 import cz.xlisto.elektrodroid.ui.FloatingNavScrollListener;
 import cz.xlisto.elektrodroid.ui.OnPaddingChangeListener;
+import cz.xlisto.elektrodroid.ui.OnTopBarOffsetChangeListener;
 import cz.xlisto.elektrodroid.modules.backup.SaveDataToBackupFile;
 import cz.xlisto.elektrodroid.ownview.ViewHelper;
 import cz.xlisto.elektrodroid.shp.ShPMonthlyReading;
@@ -65,7 +66,7 @@ import cz.xlisto.elektrodroid.utils.UIHelper;
  * souhrnnou bilanci záloh oproti spotřebě, umožňuje přechod do podrobností odečtu nebo
  * nastavení zobrazení a kontroluje potřebu rozdělení ceníků pro roky 2024 a 2025.
  */
-public class MonthlyReadingFragment extends Fragment implements OnPaddingChangeListener {
+public class MonthlyReadingFragment extends Fragment implements OnPaddingChangeListener, OnTopBarOffsetChangeListener {
 
     /**
      * Tag pro logování zpráv z {@link MonthlyReadingFragment}.
@@ -284,6 +285,11 @@ public class MonthlyReadingFragment extends Fragment implements OnPaddingChangeL
                 MonthlyReadingSettingsFragment monthlyReadingSettingsFragment = MonthlyReadingSettingsFragment.newInstance(from, to);
                 FragmentChange.replace(requireActivity(), monthlyReadingSettingsFragment, MOVE, true);
             });
+            tvBalanceStatus.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                if ((bottom - top) != (oldBottom - oldTop)) {
+                    updateRecyclerViewPadding();
+                }
+            });
         }
         updateFilterLabel();
 
@@ -339,17 +345,17 @@ public class MonthlyReadingFragment extends Fragment implements OnPaddingChangeL
 
             if (tvBalanceStatus != null) {
                 ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) tvBalanceStatus.getLayoutParams();
-                if (lp != null) {
-                    if (lp.topMargin != topPaddingPx) {
-                        lp.topMargin = topPaddingPx;
-                        tvBalanceStatus.setLayoutParams(lp);
-                    }
+                if (lp != null && lp.topMargin != topPaddingPx) {
+                    lp.topMargin = topPaddingPx;
+                    tvBalanceStatus.setLayoutParams(lp);
                 }
+                tvBalanceStatus.setTranslationY(-mainAct.getAppBarHiddenOffsetPx());
             }
 
             if (rv != null) {
                 rv.setClipToPadding(false);
-                int rvTopPadding = isBalanceStatusVisible ? (int) (4 * density) : topPaddingPx;
+                int balanceHeight = isBalanceStatusVisible ? tvBalanceStatus.getHeight() + (int) (4 * density) : 0;
+                int rvTopPadding = topPaddingPx + balanceHeight;
                 rv.setPadding((int) (5 * density), rvTopPadding, (int) (5 * density), bottomPaddingPx);
             }
             UIHelper.updateFabPosition(fab, getActivity());
@@ -365,6 +371,15 @@ public class MonthlyReadingFragment extends Fragment implements OnPaddingChangeL
                 ((OnPaddingChangeListener) child).onPaddingChanged();
             }
         }
+    }
+
+
+    @Override
+    public void onTopBarOffsetChanged(int hiddenPx) {
+        if (!isAdded() || tvBalanceStatus == null) {
+            return;
+        }
+        tvBalanceStatus.setTranslationY(-hiddenPx);
     }
 
 

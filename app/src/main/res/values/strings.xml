@@ -633,6 +633,8 @@
     </string-array>
     <string name="show_bottom_nav">Zobrazit dolní panel rychlé navigace</string>
     <string name="show_nav">Zobrazit levý panel rychlé navigace</string>
+    <string name="hide_app_bar_on_scroll">Skrývat horní lištu při posunu</string>
+    <string name="hide_app_bar_on_scroll_description">Při posunu obsahu dolů se horní lišta skryje pro více prostoru na obrazovce. Při vypnutí zůstane pevná poloprůhledná lišta.</string>
     <string name="allow_mobile_data">Povolit použití mobilních dat pro online funkce</string>
     <string name="add_monthly_reading">Přidat odečet</string>
     <string name="add_monthly_price_list">Přidat ceník</string>

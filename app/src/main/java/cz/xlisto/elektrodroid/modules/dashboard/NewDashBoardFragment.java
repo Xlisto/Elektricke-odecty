@@ -47,6 +47,7 @@ import java.util.Map;
 
 import cz.xlisto.elektrodroid.MainActivity;
 import cz.xlisto.elektrodroid.R;
+import cz.xlisto.elektrodroid.ui.FloatingNavNestedScrollListener;
 import cz.xlisto.elektrodroid.databaze.DataGraphMonth;
 import cz.xlisto.elektrodroid.databaze.DataHdoSource;
 import cz.xlisto.elektrodroid.databaze.DataInvoiceSource;
@@ -488,18 +489,17 @@ public class NewDashBoardFragment extends Fragment implements OnPaddingChangeLis
 
 
     /**
-     * Nastaví posluchač posunu nad {@link NestedScrollView}, který při posunu o více než 12 dp
-     * přepíná kompaktní režim spodní navigace v {@link MainActivity}.
+     * Nastaví posluchač posunu nad {@link NestedScrollView}, který akumuluje posun stejně jako
+     * u seznamů {@code RecyclerView} a plynule přepíná kompaktní navigaci a skrývání AppBaru.
      */
     private void setupScrollListener() {
         if (nsvNewDashboard == null) return;
-        final int thresholdPx = (int) (12 * getResources().getDisplayMetrics().density);
-        nsvNewDashboard.setOnScrollChangeListener((NestedScrollView.OnScrollChangeListener) (v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
-            int dy = scrollY - oldScrollY;
-            if (Math.abs(dy) >= thresholdPx && getActivity() instanceof MainActivity) {
-                ((MainActivity) getActivity()).setBottomNavCompact(dy > 0);
+        nsvNewDashboard.setOnScrollChangeListener(new FloatingNavNestedScrollListener(compact -> {
+            if (getActivity() instanceof MainActivity mainAct) {
+                mainAct.setBottomNavCompact(compact);
             }
-        });
+            return kotlin.Unit.INSTANCE;
+        }));
     }
 
 
