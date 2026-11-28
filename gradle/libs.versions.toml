@@ -1,4 +1,5 @@
 [versions]
+activity = "1.13.0"
 agp = "9.5.3"
 apiClient = "2.9.2"
 appcompat = "1.8.0"
@@ -38,6 +39,7 @@ slf4j = "2.0.20"
 workRuntime = "2.12.0"
 
 [libraries]
+androidx-activity = { group = "androidx.activity", name = "activity", version.ref = "activity" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 androidx-constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "constraintlayout" }
 androidx-credentials = { group = "androidx.credentials", name = "credentials", version.ref = "credentials" }

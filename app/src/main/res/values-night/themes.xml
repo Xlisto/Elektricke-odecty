@@ -46,9 +46,7 @@
         <item name="colorOutlineTranslucent">@color/outline_translucent</item>
         <item name="colorSurfaceContainerScrim">@color/surface_container_scrim</item>
 
-        <!-- Systémové lišty v režimu edge-to-edge podle standardu M3. -->
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <!-- Systémové lišty v režimu edge-to-edge podle standardu M3 (průhlednost řeší EdgeToEdge.enable). -->
         <item name="android:windowLightStatusBar">false</item>
 
         <item name="android:itemBackground">?attr/colorSurfaceContainer</item>

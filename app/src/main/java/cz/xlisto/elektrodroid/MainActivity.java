@@ -22,6 +22,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import eightbitlab.com.blurview.BlurView;
+
+import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -155,8 +157,7 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-        setSystemBarColors(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT);
+        EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
         setupPendingUploadScheduler();
         schedulePendingBackupUploadIfNeeded();
@@ -1081,11 +1082,6 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
             appBarLayout.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         }
 
-        int surfaceColor = appBarLayout != null
-                ? MaterialColors.getColor(appBarLayout, com.google.android.material.R.attr.colorSurface, 0)
-                : android.graphics.Color.WHITE;
-        setSystemBarColors(surfaceColor, null);
-
         setupBlurView();
         updateFloatingNavigationSurfaceColors(isDarkTheme);
     }
@@ -1134,23 +1130,6 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
                     new int[]{android.graphics.Color.TRANSPARENT, scrimEndColor}
             );
             bottomScrim.setBackground(scrimDrawable);
-        }
-    }
-
-
-    /**
-     * Nastaví barvu stavové a navigační lišty pro zpětnou kompatibilitu se staršími verzemi Androidu (API &lt; 35).
-     * Od Androidu 15 (API 35) jsou metody {@code setStatusBarColor} a {@code setNavigationBarColor} zastaralé,
-     * protože systém vynucuje režim edge-to-edge a lišty jsou průhledné automaticky.
-     *
-     * @param statusBarColor     Barva stavové lišty
-     * @param navigationBarColor Barva navigační lišty (nebo {@code null}, pokud se nemá měnit)
-     */
-    @SuppressWarnings("deprecation")
-    private void setSystemBarColors(int statusBarColor, @Nullable Integer navigationBarColor) {
-        getWindow().setStatusBarColor(statusBarColor);
-        if (navigationBarColor != null) {
-            getWindow().setNavigationBarColor(navigationBarColor);
         }
     }
 

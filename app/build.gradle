@@ -130,6 +130,7 @@ tasks.withType(KotlinCompile).configureEach {
 preBuild.dependsOn(generateHelpAssets)
 
 dependencies {
+    implementation libs.androidx.activity
     implementation libs.androidx.appcompat
     implementation libs.material
     implementation libs.androidx.constraintlayout
