@@ -538,7 +538,6 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
                     } else if (!secondClick) {
                         secondClick = true;
                         Toast.makeText(getApplication(), getResources().getString(R.string.alert_app_end), Toast.LENGTH_SHORT).show();
-                        //new Handler(Looper.getMainLooper()).postDelayed(() -> secondClick = false, 2000);
                         drawerLayout.postDelayed(() -> secondClick = false, 2000);
                     } else {
                         finish();
