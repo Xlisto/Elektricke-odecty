@@ -1119,6 +1119,10 @@ nastavení Androidu.
 - **Zobrazit levý panel rychlé navigace** ovládá levý panel při použití zařízení na šířku. Na šířku
   se levý panel zobrazí, pokud je zapnutá alespoň jedna z obou voleb rychlé navigace. Chcete-li jej
   skrýt, vypněte obě volby.
+- **Skrývat horní lištu při posunu** při posunu obsahu dolů plynule skryje horní lištu, aby zůstalo
+  více místa pro obsah obrazovky. Při posunu zpět nahoru nebo při přepnutí obrazovky se lišta znovu
+  zobrazí; v režimu hromadného výběru zůstává zobrazená stále. Ve výchozím stavu je volba vypnutá a
+  horní lišta zůstává pevná a poloprůhledná.
 
 Hlavní nabídku lze dál otevřít ikonou tří vodorovných čar.
 
