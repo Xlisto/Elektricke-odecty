@@ -572,7 +572,7 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
      * @param intent Nový příchozí intent
      */
     @Override
-    protected void onNewIntent(Intent intent) {
+    protected void onNewIntent(@NonNull Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
         NavigationView navigationView = findViewById(R.id.nav_view);
@@ -1010,16 +1010,6 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
      */
     public int getAppBarHiddenOffsetPx() {
         return appBarScrollManager != null ? appBarScrollManager.getCurrentHiddenOffsetPx() : 0;
-    }
-
-
-    /**
-     * Vrátí výšku horního systémového insetu (stavové lišty) v pixelech.
-     *
-     * @return Horní systémový inset v pixelech
-     */
-    public int getStatusBarInsetTop() {
-        return statusBarInsetTop;
     }
 
 
