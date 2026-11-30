@@ -136,7 +136,11 @@ class PriceListAdapter(
     init {
         setHasStableIds(true)
         if (idSelectedPriceList > 0) {
-            selectedIds.add(idSelectedPriceList)
+            if (isSelectionMode || isSingleSelectionMode) {
+                selectedIds.add(idSelectedPriceList)
+            } else {
+                showButtons = items.indexOfFirst { it.id == idSelectedPriceList }
+            }
         }
     }
 
@@ -164,7 +168,6 @@ class PriceListAdapter(
         @SuppressLint("RecyclerView") position: Int
     ) {
         val priceList = items[position]
-        showButtons = shPPriceList.get(ShPPriceList.SHOW_BUTTONS_PRICE_LIST, -1)
 
         // 1. Zobrazení názvu a dynamických popisků podle filtrů (Řádky 1 a 2)
         bindDynamicLabels(holder, priceList)
@@ -240,19 +243,27 @@ class PriceListAdapter(
 
                 UIHelper.beginSnappyTransition(recyclerView)
 
-                if (showButtons >= 0 && showButtons != adapterPosition) {
-                    val previousHolder = recyclerView.findViewHolderForAdapterPosition(showButtons)
-                    previousHolder?.itemView?.findViewById<View>(R.id.lnButtonsPriceListItem)?.visibility =
-                        View.GONE
+                val previousExpanded = showButtons
+                if ((previousExpanded >= 0) && (previousExpanded != adapterPosition)) {
+                    val previousHolder =
+                        recyclerView.findViewHolderForAdapterPosition(previousExpanded)
+                    if (previousHolder != null) {
+                        previousHolder.itemView.findViewById<View>(R.id.lnButtonsPriceListItem)?.visibility =
+                            View.GONE
+                    } else {
+                        notifyItemChanged(previousExpanded)
+                    }
                 }
 
-                if (showButtons == adapterPosition) {
+                if (previousExpanded == adapterPosition) {
                     showButtons = -1
+                    setShowPositionItem(-1)
                     setShowIdItem(-1)
                     updateButtonsVisibility(holder, adapterPosition)
                     onClickItemListener.setClickPriceListListener(null)
                 } else {
                     showButtons = adapterPosition
+                    setShowPositionItem(adapterPosition)
                     setShowIdItem(priceList.id)
                     updateButtonsVisibility(holder, adapterPosition)
                     onClickItemListener.setClickPriceListListener(priceList)
@@ -491,7 +502,6 @@ class PriceListAdapter(
      * @param position pozice v adaptéru
      */
     private fun updateButtonsVisibility(holder: MyViewHolder, position: Int) {
-        setShowPositionItem(showButtons)
         if (position == showButtons) {
             holder.lnButtons.visibility = View.VISIBLE
             if (context is FragmentActivity && DetectScreenMode.isLandscape(context)) {
@@ -510,6 +520,7 @@ class PriceListAdapter(
     fun deleteItemPrice() {
         if (selectedItemId != -1L && selectedPosition != -1) {
             deleteItemPrice(selectedItemId, selectedPosition)
+            showButtons = -1
             setShowPositionItem(-1)
             setShowIdItem(-1)
         }

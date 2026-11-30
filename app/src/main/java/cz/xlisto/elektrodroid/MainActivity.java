@@ -14,6 +14,7 @@ import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.TypedValue;
 import android.view.Menu;
 import android.graphics.drawable.GradientDrawable;
 import android.view.MenuItem;
@@ -242,6 +243,18 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
 
         //Horní toolbar + zobrazení tlačítka
         toolbar = findViewById(R.id.toolbar);
+        toolbar.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            int newHeight = bottom - top;
+            int oldHeight = oldBottom - oldTop;
+            if (newHeight > 0 && newHeight != oldHeight) {
+                toolbar.post(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        updateTopBarPadding();
+                        notifyPaddingChanged();
+                    }
+                });
+            }
+        });
         drawerLayout = findViewById(R.id.drawer_layout);
         toolbarTitle = toolbar.findViewById(R.id.toolbar_title);
         toolbarSubtitle = toolbar.findViewById(R.id.toolbar_subtitle);
@@ -1010,15 +1023,34 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
 
 
     /**
+     * Vrátí aktuální výšku toolbaru v pixelech. Pokud toolbar ještě nebyl rozvržen,
+     * načte výchozí hodnotu atributu {@code actionBarSize} z aktuálního motivu
+     * (v režimu na šířku 48 dp, na výšku 56 dp), aby nedocházelo k rozhození horního
+     * zarovnání mezi seznamem a detailem.
+     *
+     * @return Výška toolbaru v pixelech
+     */
+    private int getToolbarHeightPx() {
+        Toolbar tb = toolbar != null ? toolbar : findViewById(R.id.toolbar);
+        if (tb != null && tb.getHeight() > 0) {
+            return tb.getHeight();
+        }
+        TypedValue tv = new TypedValue();
+        if (getTheme().resolveAttribute(androidx.appcompat.R.attr.actionBarSize, tv, true)) {
+            return TypedValue.complexToDimensionPixelSize(tv.data, getResources().getDisplayMetrics());
+        }
+        float density = getResources().getDisplayMetrics().density;
+        return (int) (56 * density);
+    }
+
+
+    /**
      * Vrátí celkovou výšku horní lišty včetně stavového řádku (status baru) v pixelech.
      *
      * @return Celková výška horní lišty v pixelech
      */
     public int getTopBarTotalHeight() {
-        float density = getResources().getDisplayMetrics().density;
-        Toolbar tb = toolbar != null ? toolbar : findViewById(R.id.toolbar);
-        int toolbarHeight = (tb != null && tb.getHeight() > 0) ? tb.getHeight() : (int) (56 * density);
-        return statusBarInsetTop + toolbarHeight;
+        return statusBarInsetTop + getToolbarHeightPx();
     }
 
 
@@ -1184,9 +1216,7 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
             );
         }
 
-        float density = getResources().getDisplayMetrics().density;
-        Toolbar tb = toolbar != null ? toolbar : findViewById(R.id.toolbar);
-        int toolbarHeight = (tb != null && tb.getHeight() > 0) ? tb.getHeight() : (int) (56 * density);
+        int toolbarHeight = getToolbarHeightPx();
 
         if (blurView != null) {
             int totalHeight = statusBarInsetTop + toolbarHeight;

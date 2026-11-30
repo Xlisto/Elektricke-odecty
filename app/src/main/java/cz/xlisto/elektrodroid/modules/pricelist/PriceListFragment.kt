@@ -327,7 +327,8 @@ class PriceListFragment : Fragment(), OnPaddingChangeListener, OnTopBarOffsetCha
                 selectedIds.clear()
                 savedIds.forEach { id -> selectedIds.add(id) }
             }
-            shouldScrollToSelected = false
+            shouldScrollToSelected =
+                (!isSelectionModeActive || isSingleSelectPicker) && (idSelectedPriceList > 0)
         }
 
         if (idSelectedPriceList > 0 && isSelectionModeActive) {
@@ -530,6 +531,9 @@ class PriceListFragment : Fragment(), OnPaddingChangeListener, OnTopBarOffsetCha
             PriceListFilterDialogFragment.FLAG_RESULT_FILTER_DIALOG_FRAGMENT, this
         ) { _, result ->
             if (result.getBoolean(YesNoDialogFragment.RESULT)) {
+                if (!isSelectionModeActive) {
+                    idSelectedPriceList = -1L
+                }
                 onLoadData()
                 setAdapter()
                 priceListAdapter?.setHideButtons()
@@ -729,8 +733,15 @@ class PriceListFragment : Fragment(), OnPaddingChangeListener, OnTopBarOffsetCha
     }
 
     override fun onTopBarOffsetChanged(hiddenPx: Int) {
-        if (!isAdded || !::priceListContainer.isInitialized) return
-        priceListContainer.translationY = -hiddenPx.toFloat()
+        if (!isAdded) return
+        if (::priceListContainer.isInitialized) {
+            priceListContainer.translationY = -hiddenPx.toFloat()
+        }
+        for (child in childFragmentManager.fragments) {
+            if (child.isVisible && child is OnTopBarOffsetChangeListener) {
+                child.onTopBarOffsetChanged(hiddenPx)
+            }
+        }
     }
 
     /**
@@ -905,6 +916,14 @@ class PriceListFragment : Fragment(), OnPaddingChangeListener, OnTopBarOffsetCha
      * Nastaví [PriceListAdapter] pro [RecyclerView].
      */
     private fun setAdapter() {
+        if (!isSelectionModeActive && idSelectedPriceList > 0) {
+            val expandedIndex = priceListModels.indexOfFirst { it.id == idSelectedPriceList }
+            if (expandedIndex < 0) {
+                idSelectedPriceList = -1L
+                shouldScrollToSelected = false
+            }
+        }
+
         priceListAdapter = PriceListAdapter(
             items = priceListModels,
             subscriptionPoint = subscriptionPoint,
@@ -919,6 +938,11 @@ class PriceListFragment : Fragment(), OnPaddingChangeListener, OnTopBarOffsetCha
                         val bundle = Bundle()
                         bundle.putLong(PRICE_LIST_ID, idSelectedPriceList)
                         parentFragmentManager.setFragmentResult(PRICE_LIST_DETAIL_FRAGMENT, bundle)
+                        showDetailPriceFragment(false)
+                    }
+                } else {
+                    if (!isSelectionModeActive) {
+                        idSelectedPriceList = -1L
                         showDetailPriceFragment(false)
                     }
                 }
@@ -944,7 +968,7 @@ class PriceListFragment : Fragment(), OnPaddingChangeListener, OnTopBarOffsetCha
         rv.layoutManager = layoutManager
         updateSelectionUiState()
 
-        if (isSingleSelectPicker && shouldScrollToSelected && idSelectedPriceList > 0) {
+        if ((!isSelectionModeActive || isSingleSelectPicker) && shouldScrollToSelected && idSelectedPriceList > 0) {
             val selectedIndex = priceListModels.indexOfFirst { it.id == idSelectedPriceList }
             if (selectedIndex >= 0) {
                 rv.post {
@@ -1214,7 +1238,9 @@ class PriceListFragment : Fragment(), OnPaddingChangeListener, OnTopBarOffsetCha
             return
         }
         if (DetectScreenMode.isLandscape(requireActivity())) {
-            if (idSelectedPriceList != -1L) {
+            val shouldShowDetail =
+                idSelectedPriceList > 0 && (!isSelectionModeActive || isSingleSelectPicker)
+            if (shouldShowDetail) {
                 if (existing == null || !existing.isAdded || existing.view == null) {
                     val fragment = PriceListDetailFragment.newInstance(idSelectedPriceList, true)
                     childFragmentManager.beginTransaction()

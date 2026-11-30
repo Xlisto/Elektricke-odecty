@@ -64,8 +64,10 @@ public class MonthlyReadingAdapter extends RecyclerView.Adapter<MonthlyReadingAd
     private static final String TAG = "MonthlyReadingAdapter";
     /** Klíč příznaku pro potvrzení smazání měsíčního odečtu. */
     public static final String FLAG_DELETE_MONTHLY_READING = "flagDeleteMonthlyReading";
-    /** Index položky s aktuálně zobrazenými tlačítky akcí (-1 značí, že tlačítka nejsou skryta). */
-    private static int showButtons = -1;
+    /**
+     * Index položky s aktuálně zobrazenými tlačítky akcí (-1 značí, že žádná položka není rozbalená).
+     */
+    private int showButtons = -1;
     /** Seznam zobrazovaných měsíčních odečtů. */
     private final ArrayList<MonthlyReadingModel> items;
     /**
@@ -125,15 +127,16 @@ public class MonthlyReadingAdapter extends RecyclerView.Adapter<MonthlyReadingAd
 
 
     /**
-     * Konstruktor adaptéru s volbou režimu zobrazení.
+     * Konstruktor adaptéru s volbou režimu zobrazení a předvybranou rozbalenou položkou.
      *
      * @param items             seznam měsíčních odečtů
      * @param subscriptionPoint model odběrného místa
      * @param displayMode       režim zobrazení (0 = Podrobné, 1 = Stručné, 2 = Krátké)
      * @param showRegulPrice    {@code true} pro zohlednění regulovaných cen
      * @param recyclerView      kontejner {@link RecyclerView}
+     * @param expandedReadingId ID položky, která má zůstat rozbalená (nebo {@code -1})
      */
-    public MonthlyReadingAdapter(ArrayList<MonthlyReadingModel> items, SubscriptionPointModel subscriptionPoint, int displayMode, boolean showRegulPrice, RecyclerView recyclerView) {
+    public MonthlyReadingAdapter(ArrayList<MonthlyReadingModel> items, SubscriptionPointModel subscriptionPoint, int displayMode, boolean showRegulPrice, RecyclerView recyclerView, long expandedReadingId) {
 
         this.items = items;
         this.displayMode = displayMode;
@@ -141,6 +144,30 @@ public class MonthlyReadingAdapter extends RecyclerView.Adapter<MonthlyReadingAd
         this.subscriptionPoint = subscriptionPoint;
         this.showRegulPrice = showRegulPrice;
         this.recyclerView = recyclerView;
+        this.showButtons = findPositionById(expandedReadingId);
+    }
+
+
+    private int findPositionById(long readingId) {
+        if (readingId < 0 || items == null) {
+            return -1;
+        }
+        for (int i = 0; i < items.size(); i++) {
+            if (items.get(i).getId() == readingId) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+
+    /**
+     * Vrátí pozici aktuálně rozbalené položky, nebo {@code -1}, pokud žádná položka rozbalená není.
+     *
+     * @return index rozbalené položky v adaptéru, nebo {@code -1}
+     */
+    public int getExpandedPosition() {
+        return showButtons;
     }
 
 
@@ -325,17 +352,20 @@ public class MonthlyReadingAdapter extends RecyclerView.Adapter<MonthlyReadingAd
 
             UIHelper.beginSnappyTransition(recyclerView);
 
-            if (showButtons >= 0 && showButtons != adapterPosition) {
-                RecyclerView.ViewHolder viewHolder = recyclerView.findViewHolderForAdapterPosition(showButtons);
+            int previousExpanded = showButtons;
+            if (previousExpanded >= 0 && previousExpanded != adapterPosition) {
+                RecyclerView.ViewHolder viewHolder = recyclerView.findViewHolderForAdapterPosition(previousExpanded);
                 if (viewHolder != null) {
                     View prevButtons = viewHolder.itemView.findViewById(R.id.lnButtonsMonthlyItem);
                     if (prevButtons != null) {
                         prevButtons.setVisibility(View.GONE);
                     }
+                } else {
+                    notifyItemChanged(previousExpanded);
                 }
             }
 
-            if (showButtons >= 0 && showButtons == adapterPosition) {
+            if (previousExpanded == adapterPosition) {
                 showButtons = -1;
                 showButtons(holder, adapterPosition);
                 if (onClickItemListener != null)
@@ -347,7 +377,7 @@ public class MonthlyReadingAdapter extends RecyclerView.Adapter<MonthlyReadingAd
                     if (monthlyReadingPrevious != null)
                         onClickItemListener.setClickPriceListListener(monthlyReading.getId(), monthlyReadingPrevious.getId());
                     else
-                        onClickItemListener.setClickPriceListListener(-1L, -1L);
+                        onClickItemListener.setClickPriceListListener(monthlyReading.getId(), -1L);
                 }
             }
 

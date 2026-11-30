@@ -28,6 +28,7 @@ import cz.xlisto.elektrodroid.modules.pricelist.pdf.PdfParserUtils;
 import cz.xlisto.elektrodroid.ownview.LabelPriceDetail;
 import cz.xlisto.elektrodroid.ownview.ViewHelper;
 import cz.xlisto.elektrodroid.ui.OnPaddingChangeListener;
+import cz.xlisto.elektrodroid.ui.OnTopBarOffsetChangeListener;
 
 
 /**
@@ -37,7 +38,7 @@ import cz.xlisto.elektrodroid.ui.OnPaddingChangeListener;
  * distribuční sazby a jističů, regulovaných poplatků (systémové služby, OTE, POZE),
  * daní (daň z elektřiny, DPH) a aplikovatelných cenových stropů a poznámek.
  */
-public class PriceListDetailFragment extends Fragment implements OnPaddingChangeListener {
+public class PriceListDetailFragment extends Fragment implements OnPaddingChangeListener, OnTopBarOffsetChangeListener {
 
     /**
      * Klíč příznaku výsledku pro mezigrafickou komunikaci mezi fragmenty.
@@ -238,9 +239,16 @@ public class PriceListDetailFragment extends Fragment implements OnPaddingChange
     public void updateViewPadding() {
         if (!isAdded()) return;
         if (!(getActivity() instanceof MainActivity act)) return;
+        updateViewPadding(act.getAppBarHiddenOffsetPx());
+    }
+
+
+    private void updateViewPadding(int hiddenTopBarPx) {
+        if (!isAdded()) return;
+        if (!(getActivity() instanceof MainActivity act)) return;
         float density = getResources().getDisplayMetrics().density;
 
-        int topPaddingPx = act.getTopBarTotalHeight() + (int) (6 * density);
+        int topPaddingPx = Math.max(0, act.getTopBarTotalHeight() - hiddenTopBarPx);
         int bottomPaddingPx = act.isNavRail()
                 ? act.getEffectiveNavBarInsetBottom() + (int) (16 * density)
                 : act.getEffectiveNavBarInsetBottom() + (int) (112 * density);
@@ -259,12 +267,17 @@ public class PriceListDetailFragment extends Fragment implements OnPaddingChange
         v.setAlpha(1.0f);
         if (v instanceof ViewGroup vg) {
             vg.setClipToPadding(false);
-            vg.setPadding(
-                    leftPaddingPx,
-                    topPaddingPx,
-                    rightPaddingPx,
-                    bottomPaddingPx
-            );
+            if (vg.getPaddingLeft() != leftPaddingPx
+                    || vg.getPaddingTop() != topPaddingPx
+                    || vg.getPaddingRight() != rightPaddingPx
+                    || vg.getPaddingBottom() != bottomPaddingPx) {
+                vg.setPadding(
+                        leftPaddingPx,
+                        topPaddingPx,
+                        rightPaddingPx,
+                        bottomPaddingPx
+                );
+            }
         }
     }
 
@@ -272,6 +285,12 @@ public class PriceListDetailFragment extends Fragment implements OnPaddingChange
     @Override
     public void onPaddingChanged() {
         updateViewPadding();
+    }
+
+
+    @Override
+    public void onTopBarOffsetChanged(int hiddenPx) {
+        updateViewPadding(hiddenPx);
     }
 
 

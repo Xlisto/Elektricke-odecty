@@ -112,6 +112,10 @@ public class MonthlyReadingFragment extends Fragment implements OnPaddingChangeL
      * Identifikátor předchozího měsíčního odečtu.
      */
     private long idPreviousReading = -1;
+    /**
+     * Příznak, zda se má po obnovení stavu posunout seznam na rozbalenou položku.
+     */
+    private boolean shouldScrollToExpanded = false;
     /** Posluchač pro volbu položky odečtu v seznamu. */
     private MonthlyReadingAdapter.OnClickItemListener onClickItemListener;
     /** Posluchač události změny zobrazení regulované ceny. */
@@ -143,6 +147,10 @@ public class MonthlyReadingFragment extends Fragment implements OnPaddingChangeL
                 (requestKey, result) -> {
                     if (result.getBoolean(YesNoDialogFragment.RESULT)) {
                         monthlyReadingAdapter.deleteMonthlyReading(requireContext());
+                        idCurrentlyReading = -1L;
+                        idPreviousReading = -1L;
+                        shouldScrollToExpanded = false;
+                        showDetailFragment(-1L, -1L);
                         updateBalanceStatus(monthlyReadingAdapter.getItems());
                     }
                     setShowTvAlert();
@@ -161,6 +169,9 @@ public class MonthlyReadingFragment extends Fragment implements OnPaddingChangeL
         //posluchač změny odběrného místa
         requireActivity().getSupportFragmentManager().setFragmentResultListener(SubscriptionPointDialogFragment.FLAG_UPDATE_SUBSCRIPTION_POINT, this,
                 (requestKey, result) -> {
+                    idCurrentlyReading = -1L;
+                    idPreviousReading = -1L;
+                    shouldScrollToExpanded = false;
                     loadDataFromDatabase();
                     UIHelper.showButtons(null, fab, addMenuItem, requireActivity(), true);
                 });
@@ -271,8 +282,9 @@ public class MonthlyReadingFragment extends Fragment implements OnPaddingChangeL
         if (savedInstanceState != null) {
             from = savedInstanceState.getLong(FROM);
             to = savedInstanceState.getLong(TO);
-            idCurrentlyReading = savedInstanceState.getLong(ID_CURRENTLY_READING);
-            idPreviousReading = savedInstanceState.getLong(ID_PREVIOUS_READING);
+            idCurrentlyReading = savedInstanceState.getLong(ID_CURRENTLY_READING, -1L);
+            idPreviousReading = savedInstanceState.getLong(ID_PREVIOUS_READING, -1L);
+            shouldScrollToExpanded = idCurrentlyReading >= 0;
         }
         shPMonthlyReading = new ShPMonthlyReading(requireActivity());
         fab = view.findViewById(R.id.fab);
@@ -377,10 +389,17 @@ public class MonthlyReadingFragment extends Fragment implements OnPaddingChangeL
 
     @Override
     public void onTopBarOffsetChanged(int hiddenPx) {
-        if (!isAdded() || tvBalanceStatus == null) {
+        if (!isAdded()) {
             return;
         }
-        tvBalanceStatus.setTranslationY(-hiddenPx);
+        if (tvBalanceStatus != null) {
+            tvBalanceStatus.setTranslationY(-hiddenPx);
+        }
+        for (Fragment child : getChildFragmentManager().getFragments()) {
+            if (child instanceof OnTopBarOffsetChangeListener && child.isVisible()) {
+                ((OnTopBarOffsetChangeListener) child).onTopBarOffsetChanged(hiddenPx);
+            }
+        }
     }
 
 
@@ -416,13 +435,37 @@ public class MonthlyReadingFragment extends Fragment implements OnPaddingChangeL
                 dataInvoiceSource.insertFirstRecordWithoutInvoice(subscriptionPoint.getTableTED());
             dataInvoiceSource.close();
             monthlyReadingAdapter = new MonthlyReadingAdapter(monthlyReadings, subscriptionPoint,
-                    shPMonthlyReading.getDisplayMode(), shPMonthlyReading.get(REGUL_PRICE, false), rv);
+                    shPMonthlyReading.getDisplayMode(), shPMonthlyReading.get(REGUL_PRICE, false), rv, idCurrentlyReading);
             monthlyReadingAdapter.setStateRestorationPolicy(RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY);
             monthlyReadingAdapter.setOnClickItemListener(onClickItemListener);
+
+            int expandedIndex = monthlyReadingAdapter.getExpandedPosition();
+            if (expandedIndex < 0) {
+                idCurrentlyReading = -1L;
+                idPreviousReading = -1L;
+                shouldScrollToExpanded = false;
+            } else {
+                idPreviousReading = (expandedIndex + 1 < monthlyReadings.size())
+                        ? monthlyReadings.get(expandedIndex + 1).getId()
+                        : -1L;
+            }
+
+            LinearLayoutManager layoutManager = new LinearLayoutManager(requireContext());
             rv.setAdapter(monthlyReadingAdapter);
-            rv.setLayoutManager(new LinearLayoutManager(requireContext()));
+            rv.setLayoutManager(layoutManager);
+
+            if (shouldScrollToExpanded && expandedIndex >= 0) {
+                final int targetIndex = expandedIndex;
+                rv.post(() -> layoutManager.scrollToPositionWithOffset(targetIndex, 0));
+                shouldScrollToExpanded = false;
+            }
+            showDetailFragment(idCurrentlyReading, idPreviousReading);
             updateBalanceStatus(monthlyReadings);
         } else {
+            idCurrentlyReading = -1L;
+            idPreviousReading = -1L;
+            shouldScrollToExpanded = false;
+            showDetailFragment(-1L, -1L);
             updateBalanceStatus(null);
         }
         setShowTvAlert();
@@ -591,9 +634,9 @@ public class MonthlyReadingFragment extends Fragment implements OnPaddingChangeL
      * @param idPreviousReading  ID předchozího měsíčního odečtu
      */
     private void showDetailFragment(long idCurrentlyReading, long idPreviousReading) {
+        Fragment existing = getChildFragmentManager().findFragmentById(R.id.fragmentContainerViewDetail);
         if (DetectScreenMode.isLandscape(requireActivity())) {
             boolean showRegul = shPMonthlyReading != null && shPMonthlyReading.get(REGUL_PRICE, false);
-            Fragment existing = getChildFragmentManager().findFragmentById(R.id.fragmentContainerViewDetail);
             if (idCurrentlyReading >= 0 && idPreviousReading >= 0) {
                 if (existing instanceof MonthlyReadingDetailFragment detailFragment && detailFragment.isAdded()) {
                     detailFragment.updateReading(idCurrentlyReading, idPreviousReading, showRegul);
@@ -608,6 +651,10 @@ public class MonthlyReadingFragment extends Fragment implements OnPaddingChangeL
                         .remove(existing)
                         .commit();
             }
+        } else if (existing != null) {
+            getChildFragmentManager().beginTransaction()
+                    .remove(existing)
+                    .commit();
         }
     }
 

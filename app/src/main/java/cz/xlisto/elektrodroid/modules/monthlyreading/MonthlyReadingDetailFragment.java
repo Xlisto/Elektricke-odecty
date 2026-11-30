@@ -38,6 +38,7 @@ import cz.xlisto.elektrodroid.models.PriceListRegulBuilder;
 import cz.xlisto.elektrodroid.models.SubscriptionPointModel;
 import cz.xlisto.elektrodroid.ownview.ViewHelper;
 import cz.xlisto.elektrodroid.ui.OnPaddingChangeListener;
+import cz.xlisto.elektrodroid.ui.OnTopBarOffsetChangeListener;
 import cz.xlisto.elektrodroid.utils.Calculation;
 import cz.xlisto.elektrodroid.utils.DensityUtils;
 import cz.xlisto.elektrodroid.utils.DifferenceDate;
@@ -68,7 +69,7 @@ import cz.xlisto.elektrodroid.utils.SubscriptionPoint;
  * - většina operací musí probíhat na hlavním (UI) vlákně — není thread-safe,
  * - očekává konzistentní data v `priceList` a `subscriptionPoint` (není plně validováno uvnitř metody).
  */
-public class MonthlyReadingDetailFragment extends Fragment implements OnPaddingChangeListener {
+public class MonthlyReadingDetailFragment extends Fragment implements OnPaddingChangeListener, OnTopBarOffsetChangeListener {
 
     public static final String TAG = "MonthlyReadingDetailFragment";
     private static final String ARG_ID_CURRENT = "id_current";
@@ -420,7 +421,22 @@ public class MonthlyReadingDetailFragment extends Fragment implements OnPaddingC
     }
 
 
+    @Override
+    public void onTopBarOffsetChanged(int hiddenPx) {
+        if (getView() != null) {
+            updateDetailPadding(getView(), hiddenPx);
+        }
+    }
+
+
     private void updateDetailPadding(@NonNull View view) {
+        if (!isAdded() || getContext() == null || !(getActivity() instanceof MainActivity mainActivity))
+            return;
+        updateDetailPadding(view, mainActivity.getAppBarHiddenOffsetPx());
+    }
+
+
+    private void updateDetailPadding(@NonNull View view, int hiddenTopBarPx) {
         if (!isAdded() || getContext() == null || !(getActivity() instanceof MainActivity mainActivity))
             return;
 
@@ -429,7 +445,7 @@ public class MonthlyReadingDetailFragment extends Fragment implements OnPaddingC
         boolean isEmbedded = getParentFragment() != null;
         int leftPadding = isEmbedded ? basePadding : basePadding + mainActivity.getLeftNavTotalWidth();
         int rightPadding = isEmbedded ? basePadding : basePadding + mainActivity.getEffectiveNavBarInsetRight();
-        int topPadding = mainActivity.getTopBarTotalHeight();
+        int topPadding = Math.max(0, mainActivity.getTopBarTotalHeight() - hiddenTopBarPx);
         int bottomPadding = mainActivity.getBottomPanelMarginPx();
 
         if (view.getPaddingLeft() != leftPadding
