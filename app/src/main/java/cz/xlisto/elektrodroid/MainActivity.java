@@ -58,18 +58,37 @@ import cz.xlisto.elektrodroid.modules.exportimportpricelist.ImportPriceListFragm
 import cz.xlisto.elektrodroid.modules.help.HelpFragment;
 import cz.xlisto.elektrodroid.modules.graphcolor.GraphColorFragment;
 import cz.xlisto.elektrodroid.modules.graphmonth.GraphMonthFragment;
+import cz.xlisto.elektrodroid.modules.hdo.HdoAddEditFragmentAbstract;
 import cz.xlisto.elektrodroid.modules.hdo.HdoFragment;
+import cz.xlisto.elektrodroid.modules.hdo.HdoSiteFragment;
 import cz.xlisto.elektrodroid.modules.hdo.HdoUpdateHelper;
 import cz.xlisto.elektrodroid.modules.hdo.PreCodesUpdateScheduler;
+import cz.xlisto.elektrodroid.modules.invoice.InvoiceAddEditAbstractFragment;
+import cz.xlisto.elektrodroid.modules.invoice.InvoiceDetailFragment;
+import cz.xlisto.elektrodroid.modules.invoice.InvoiceFragment;
 import cz.xlisto.elektrodroid.modules.invoice.InvoiceListFragment;
+import cz.xlisto.elektrodroid.modules.invoice.InvoiceTabFragment;
+import cz.xlisto.elektrodroid.modules.monthlyreading.MonthlyReadingAddEditFragmentAbstract;
 import cz.xlisto.elektrodroid.modules.monthlyreading.MonthlyReadingAddFragment;
 import cz.xlisto.elektrodroid.modules.monthlyreading.MonthlyReadingDetailFragment;
 import cz.xlisto.elektrodroid.modules.monthlyreading.MonthlyReadingFragment;
+import cz.xlisto.elektrodroid.modules.monthlyreading.MonthlyReadingSettingsFragment;
+import cz.xlisto.elektrodroid.modules.payment.PaymentAddEditFragmentAbstract;
+import cz.xlisto.elektrodroid.modules.payment.PaymentFragment;
 import cz.xlisto.elektrodroid.modules.widgets.WidgetNavigationHelper;
 import cz.xlisto.elektrodroid.modules.widgets.WidgetPointResolver;
 import cz.xlisto.elektrodroid.models.SubscriptionPointModel;
+import cz.xlisto.elektrodroid.modules.pricelist.PriceListAddFragment;
 import cz.xlisto.elektrodroid.modules.pricelist.PriceListCompareBoxFragment;
+import cz.xlisto.elektrodroid.modules.pricelist.PriceListDetailFragment;
+import cz.xlisto.elektrodroid.modules.pricelist.PriceListEditFragment;
 import cz.xlisto.elektrodroid.modules.pricelist.PriceListFragment;
+import cz.xlisto.elektrodroid.modules.pricelist.download.DownloadPriceListFragment;
+import cz.xlisto.elektrodroid.modules.pricelist.pdf.PdfImportSelectionFragment;
+import cz.xlisto.elektrodroid.modules.pricelist.pdf.SupportedPriceListsFragment;
+import cz.xlisto.elektrodroid.modules.subscriptionpoint.AnnualGraphFullscreenFragment;
+import cz.xlisto.elektrodroid.modules.subscriptionpoint.SubscriptionPointAddFragment;
+import cz.xlisto.elektrodroid.modules.subscriptionpoint.SubscriptionPointEditFragment;
 import cz.xlisto.elektrodroid.modules.subscriptionpoint.SubscriptionPointFragment;
 import cz.xlisto.elektrodroid.ownview.MyBottomNavigationView;
 import cz.xlisto.elektrodroid.permission.Permissions;
@@ -281,6 +300,7 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
         drawerToggle.syncState();
         getSupportFragmentManager().addOnBackStackChangedListener(() -> {
             updateAppBarNavigationIcon();
+            syncNavigationSelectionForCurrentFragment();
             showAppBar(true);
         });
         getSupportFragmentManager().registerFragmentLifecycleCallbacks(new FragmentManager.FragmentLifecycleCallbacks() {
@@ -291,6 +311,14 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
                         v.setBackgroundColor(MaterialColors.getColor(v, android.R.attr.colorBackground));
                     }
                     v.setClickable(true);
+                }
+            }
+
+
+            @Override
+            public void onFragmentResumed(@NonNull FragmentManager fm, @NonNull Fragment f) {
+                if (f.getId() == R.id.fragmentContainerView) {
+                    syncNavigationSelectionForCurrentFragment();
                 }
             }
         }, false);
@@ -342,61 +370,51 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
                 uncheckedBottomNavigation();
                 newFragment = PriceListCompareBoxFragment.newInstance();
                 setToolbarTitle(getResources().getString(R.string.compare_price_list));
-                selectedItemIndex = 2;
                 handled = true;
             } else if (itemId == R.id.menu_hdo) {
                 uncheckedBottomNavigation();
                 newFragment = HdoFragment.newInstance();
                 setToolbarTitle(getResources().getString(R.string.hdo_times));
-                selectedItemIndex = 6;
                 handled = true;
             } else if (itemId == R.id.menu_backup) {
                 uncheckedBottomNavigation();
                 newFragment = BackupFragment.newInstance();
                 setToolbarTitle(getResources().getString(R.string.backup1));
-                selectedItemIndex = 7;
                 handled = true;
             } else if (itemId == R.id.menu_google_drive) {
                 uncheckedBottomNavigation();
                 newFragment = GoogleDriveFragment.newInstance();
                 setToolbarTitle(getResources().getString(R.string.google_drive));
-                selectedItemIndex = 8;
                 handled = true;
             } else if (itemId == R.id.menu_graph_month) {
                 uncheckedBottomNavigation();
                 newFragment = GraphMonthFragment.newInstance();
                 setToolbarTitle(getResources().getString(R.string.graph_month));
-                selectedItemIndex = 9;
                 handled = true;
             } else if (itemId == R.id.menu_graph_color) {
                 uncheckedBottomNavigation();
                 newFragment = GraphColorFragment.newInstance();
                 setToolbarTitle(getResources().getString(R.string.graph_color));
-                selectedItemIndex = 10;
                 handled = true;
             } else if (itemId == R.id.menu_import_price_list) {
                 uncheckedBottomNavigation();
                 newFragment = ImportPriceListFragment.newInstance();
                 setToolbarTitle(getResources().getString(R.string.import_price_list));
-                selectedItemIndex = 11;
                 handled = true;
             } else if (itemId == R.id.menu_export_price_list) {
                 uncheckedBottomNavigation();
                 newFragment = ExportPriceListFragment.newInstance();
                 setToolbarTitle(getResources().getString(R.string.export_price_list));
-                selectedItemIndex = 12;
                 handled = true;
             } else if (itemId == R.id.menu_help) {
                 uncheckedBottomNavigation();
                 newFragment = HelpFragment.newInstance();
                 setToolbarTitle(getResources().getString(R.string.help));
-                selectedItemIndex = 13;
                 handled = true;
             } else if (itemId == R.id.menu_about_me) {
                 uncheckedBottomNavigation();
                 newFragment = AboutMeFragment.newInstance();
                 setToolbarTitle(getResources().getString(R.string.about_me));
-                selectedItemIndex = 14;
                 handled = true;
             } else if (itemId == R.id.menu_rate_app) {
                 AppReviewHelper.requestReview(MainActivity.this, true);
@@ -420,9 +438,12 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
         if (!handledPdf && !handledWidgetIntent) {
             if (savedInstanceState != null) {
                 actualFragment = getSupportFragmentManager().getFragment(savedInstanceState, ACTUAL_FRAGMENT);
-                selectedItemIndex = savedInstanceState.getInt(ACTUAL_SELECTED_ITEM_INDEX);
-                if (selectedItemIndex >= 0 && selectedItemIndex < myNavigationView.getMenu().size())
+                selectedItemIndex = savedInstanceState.getInt(ACTUAL_SELECTED_ITEM_INDEX, -1);
+                if (selectedItemIndex >= 0 && selectedItemIndex < myNavigationView.getMenu().size()) {
                     myNavigationView.setCheckedItem(myNavigationView.getMenu().getItem(selectedItemIndex).setChecked(true));
+                } else {
+                    uncheckAllMenuItems(myNavigationView.getMenu());
+                }
             } else {
                 actualFragment = MonthlyReadingFragment.newInstance();
                 //myBottomNavigationView.setSelectedItemId(shPMainActivity.get(ACTUAL_FRAGMENT, R.id.meni_monthly_readings));
@@ -833,6 +854,7 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
         if (appBarScrollManager != null) {
             appBarScrollManager.setHideOnScrollEnabled(shPSettings.isHideAppBarOnScroll());
         }
+        syncNavigationSelectionForCurrentFragment();
         notifyPaddingChanged();
     }
 
@@ -1421,9 +1443,116 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
      * Nastaví se aktivní neviditelná položka {@code meni_nothing}.
      */
     private void uncheckedBottomNavigation() {
+        selectedItemIndex = -1;
         syncBottomNavigationSelection(R.id.meni_nothing);
         if (myNavigationView != null) {
             uncheckAllMenuItems(myNavigationView.getMenu());
+        }
+    }
+
+
+    /**
+     * Synchronizuje označenou položku spodní lišty, levého navigačního panelu a postranního menu
+     * podle aktuálně zobrazeného fragmentu v hlavním kontejneru.
+     */
+    private void syncNavigationSelectionForCurrentFragment() {
+        Fragment currentFragment = getSupportFragmentManager().findFragmentById(R.id.fragmentContainerView);
+        if (currentFragment == null) {
+            return;
+        }
+        actualFragment = currentFragment;
+
+        NavigationView drawerNavView = findViewById(R.id.nav_view);
+
+        if (currentFragment instanceof SettingsFragment) {
+            applyNavigationSelection(-1, R.id.meni_nothing, 0, drawerNavView);
+        } else if (currentFragment instanceof PriceListCompareBoxFragment) {
+            applyNavigationSelection(-1, R.id.meni_nothing, R.id.menu_compare_price_list, drawerNavView);
+        } else if (currentFragment instanceof DashBoardFragment
+                || currentFragment instanceof NewDashBoardFragment) {
+            applyNavigationSelection(0, R.id.meni_dashboard, R.id.menu_dashboard, drawerNavView);
+        } else if (currentFragment instanceof PriceListFragment
+                || currentFragment instanceof PriceListDetailFragment
+                || currentFragment instanceof PriceListAddFragment
+                || currentFragment instanceof PriceListEditFragment
+                || currentFragment instanceof DownloadPriceListFragment
+                || currentFragment instanceof PdfImportSelectionFragment
+                || currentFragment instanceof SupportedPriceListsFragment) {
+            applyNavigationSelection(1, R.id.meni_prices, R.id.menu_price_list, drawerNavView);
+        } else if (currentFragment instanceof MonthlyReadingFragment
+                || currentFragment instanceof MonthlyReadingDetailFragment
+                || currentFragment instanceof MonthlyReadingAddEditFragmentAbstract
+                || currentFragment instanceof MonthlyReadingSettingsFragment) {
+            applyNavigationSelection(2, R.id.meni_monthly_readings, R.id.menu_monthly_reads, drawerNavView);
+        } else if (currentFragment instanceof SubscriptionPointFragment
+                || currentFragment instanceof SubscriptionPointAddFragment
+                || currentFragment instanceof SubscriptionPointEditFragment
+                || currentFragment instanceof AnnualGraphFullscreenFragment) {
+            applyNavigationSelection(3, R.id.meni_subscription_points, R.id.menu_subscription_points, drawerNavView);
+        } else if (currentFragment instanceof InvoiceListFragment
+                || currentFragment instanceof InvoiceTabFragment
+                || currentFragment instanceof InvoiceFragment
+                || currentFragment instanceof InvoiceDetailFragment
+                || currentFragment instanceof InvoiceAddEditAbstractFragment
+                || currentFragment instanceof PaymentFragment
+                || currentFragment instanceof PaymentAddEditFragmentAbstract) {
+            applyNavigationSelection(4, R.id.meni_invoice, R.id.menu_invoices, drawerNavView);
+        } else if (currentFragment instanceof HdoFragment
+                || currentFragment instanceof HdoSiteFragment
+                || currentFragment instanceof HdoAddEditFragmentAbstract) {
+            applyNavigationSelection(-1, R.id.meni_nothing, R.id.menu_hdo, drawerNavView);
+        } else if (currentFragment instanceof BackupFragment) {
+            applyNavigationSelection(-1, R.id.meni_nothing, R.id.menu_backup, drawerNavView);
+        } else if (currentFragment instanceof GoogleDriveFragment) {
+            applyNavigationSelection(-1, R.id.meni_nothing, R.id.menu_google_drive, drawerNavView);
+        } else if (currentFragment instanceof GraphMonthFragment) {
+            applyNavigationSelection(-1, R.id.meni_nothing, R.id.menu_graph_month, drawerNavView);
+        } else if (currentFragment instanceof GraphColorFragment) {
+            applyNavigationSelection(-1, R.id.meni_nothing, R.id.menu_graph_color, drawerNavView);
+        } else if (currentFragment instanceof ImportPriceListFragment) {
+            applyNavigationSelection(-1, R.id.meni_nothing, R.id.menu_import_price_list, drawerNavView);
+        } else if (currentFragment instanceof ExportPriceListFragment) {
+            applyNavigationSelection(-1, R.id.meni_nothing, R.id.menu_export_price_list, drawerNavView);
+        } else if (currentFragment instanceof HelpFragment) {
+            applyNavigationSelection(-1, R.id.meni_nothing, R.id.menu_help, drawerNavView);
+        } else if (currentFragment instanceof AboutMeFragment) {
+            applyNavigationSelection(-1, R.id.meni_nothing, R.id.menu_about_me, drawerNavView);
+        }
+    }
+
+
+    /**
+     * Aplikuje výběr položek v dolní liště, levém panelu a postranním menu bez výměny fragmentu.
+     *
+     * @param leftIndex     Index položky v levém panelu ({@code 0..4}) nebo {@code -1} pro odznačení
+     * @param bottomItemId  ID položky ve spodní navigaci (nebo {@code R.id.meni_nothing})
+     * @param drawerItemId  ID položky v postranním menu (nebo {@code 0} pro odznačení)
+     * @param drawerNavView Instance postranního menu (drawer)
+     */
+    private void applyNavigationSelection(int leftIndex, int bottomItemId, int drawerItemId, @Nullable NavigationView drawerNavView) {
+        selectedItemIndex = leftIndex;
+
+        if (myBottomNavigationView != null) {
+            MenuItem bottomItem = myBottomNavigationView.getMenu().findItem(bottomItemId);
+            if (myBottomNavigationView.getSelectedItemId() != bottomItemId
+                    || (bottomItem != null && !bottomItem.isChecked())) {
+                syncBottomNavigationSelection(bottomItemId);
+            }
+        }
+
+        if (myNavigationView != null) {
+            uncheckAllMenuItems(myNavigationView.getMenu());
+            if (leftIndex >= 0 && leftIndex < myNavigationView.getMenu().size()) {
+                myNavigationView.setCheckedItem(myNavigationView.getMenu().getItem(leftIndex).setChecked(true));
+            }
+        }
+
+        if (drawerNavView != null) {
+            if (drawerItemId != 0) {
+                drawerNavView.setCheckedItem(drawerItemId);
+            } else {
+                uncheckAllMenuItems(drawerNavView.getMenu());
+            }
         }
     }
 
@@ -1801,7 +1930,6 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
                     navigationView.setCheckedItem(R.id.menu_hdo);
                 }
                 uncheckedBottomNavigation();
-                selectedItemIndex = 6;
                 actualFragment = HdoFragment.newInstance();
                 FragmentChange.replace(this, actualFragment, ALPHA);
                 setToolbarTitle(getResources().getString(R.string.hdo_times));
