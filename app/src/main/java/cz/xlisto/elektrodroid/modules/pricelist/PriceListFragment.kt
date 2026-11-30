@@ -681,7 +681,7 @@ class PriceListFragment : Fragment(), OnPaddingChangeListener, OnTopBarOffsetCha
         val act = activity as? MainActivity ?: return
         val density = resources.displayMetrics.density
 
-        val topPaddingPx = act.getTopBarTotalHeight()
+        val topPaddingPx = act.topBarTotalHeight
         val bottomPaddingPx = if (act.isNavRail) {
             act.effectiveNavBarInsetBottom + (16 * density).toInt()
         } else {

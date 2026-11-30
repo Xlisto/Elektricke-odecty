@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    tools:parentTag="android.widget.FrameLayout">
 
     <!-- Vrstva 1: Kontejner fragmentů (spodní vrstva, plná obrazovka, ostrý RecyclerView) -->
     <androidx.fragment.app.FragmentContainerView
@@ -124,4 +123,4 @@
 
     </com.google.android.material.card.MaterialCardView>
 
-</FrameLayout>
+</merge>

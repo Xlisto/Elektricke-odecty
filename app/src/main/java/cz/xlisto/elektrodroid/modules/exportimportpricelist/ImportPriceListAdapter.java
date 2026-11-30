@@ -85,18 +85,7 @@ public class ImportPriceListAdapter extends RecyclerView.Adapter<ImportPriceList
     private final Map<String, PriceListSummary> metadataCache = new HashMap<>();
 
 
-    private static final class PriceListSummary {
-
-        final String name;
-        final String typ1;
-        final String typ2;
-
-
-        PriceListSummary(String name, String typ1, String typ2) {
-            this.name = name;
-            this.typ1 = typ1;
-            this.typ2 = typ2;
-        }
+    private record PriceListSummary(String name, String typ1, String typ2) {
 
     }
 
