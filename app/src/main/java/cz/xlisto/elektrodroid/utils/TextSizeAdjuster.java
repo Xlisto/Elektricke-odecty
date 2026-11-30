@@ -48,7 +48,10 @@ public class TextSizeAdjuster {
 
         parentView.post(() -> {
             int widthParent = parentView.getWidth();
-            float textSize = textViews.get(0).getTextSize();
+            if (widthParent <= 0) return;
+
+            float initialTextSize = textViews.get(0).getTextSize();
+            float textSize = initialTextSize;
             Paint paint = new Paint();
             Typeface typeface = textViews.get(0).getTypeface();
             paint.setTypeface(typeface);
@@ -81,6 +84,8 @@ public class TextSizeAdjuster {
                     break;
                 }
             } while (totalTextWidth > widthParent && textSize > minTextSize);
+
+            if (Math.abs(textSize - initialTextSize) < 0.5f) return;
 
             for (TextView textView : textViews) {
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize);

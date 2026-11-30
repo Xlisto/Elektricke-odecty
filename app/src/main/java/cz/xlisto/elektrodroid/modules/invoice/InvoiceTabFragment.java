@@ -175,5 +175,10 @@ public class InvoiceTabFragment extends Fragment implements OnPaddingChangeListe
     @Override
     public void onPaddingChanged() {
         updateViewPadding();
+        for (Fragment child : getChildFragmentManager().getFragments()) {
+            if (child != null && child.isVisible() && child instanceof OnPaddingChangeListener listener) {
+                listener.onPaddingChanged();
+            }
+        }
     }
 }

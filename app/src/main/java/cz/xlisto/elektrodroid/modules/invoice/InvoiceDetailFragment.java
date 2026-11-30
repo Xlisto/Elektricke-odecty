@@ -26,6 +26,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.ArrayList;
 import java.util.Objects;
 
+import cz.xlisto.elektrodroid.MainActivity;
 import cz.xlisto.elektrodroid.R;
 import cz.xlisto.elektrodroid.databaze.DataInvoiceSource;
 import cz.xlisto.elektrodroid.databaze.DataPriceListSource;
@@ -38,6 +39,7 @@ import cz.xlisto.elektrodroid.models.SubscriptionPointModel;
 import cz.xlisto.elektrodroid.models.SummaryInvoiceModel;
 import cz.xlisto.elektrodroid.ownview.ViewHelper;
 import cz.xlisto.elektrodroid.shp.ShPInvoiceDetail;
+import cz.xlisto.elektrodroid.ui.OnPaddingChangeListener;
 import cz.xlisto.elektrodroid.utils.Calculation;
 import cz.xlisto.elektrodroid.utils.DifferenceDate;
 import cz.xlisto.elektrodroid.utils.Round;
@@ -47,7 +49,7 @@ import cz.xlisto.elektrodroid.utils.SubscriptionPoint;
 /**
  * Fragment pro zobrazení detailu (jednotlivých složek ceny) faktury.
  */
-public class InvoiceDetailFragment extends Fragment {
+public class InvoiceDetailFragment extends Fragment implements OnPaddingChangeListener {
 
     private static final String ID_FAK = "idFak";
     private static final String TABLE_FAK = "tableFak";
@@ -171,6 +173,45 @@ public class InvoiceDetailFragment extends Fragment {
         setSpinner();
         calculationDetailsInvoice(invoices);
         setRecyclerView();
+        updateRecyclerViewPadding();
+    }
+
+
+    /**
+     * Aktualizuje spodní odsazení souhrnného panelu {@code tvTotal} a seznamu položek podle aktuálních insetů.
+     */
+    public void updateRecyclerViewPadding() {
+        if (!isAdded()) return;
+        if (getActivity() instanceof MainActivity mainAct) {
+            float density = getResources().getDisplayMetrics().density;
+            int bottomPaddingPx = mainAct.isNavRail()
+                    ? mainAct.getEffectiveNavBarInsetBottom() + (int) (16 * density)
+                    : mainAct.getEffectiveNavBarInsetBottom() + (int) (112 * density);
+
+            if (getView() != null) {
+                getView().setAlpha(1.0f);
+                getView().setPadding(0, 0, 0, 0);
+            }
+
+            if (tvTotal != null) {
+                ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) tvTotal.getLayoutParams();
+                if (lp != null && lp.bottomMargin != bottomPaddingPx) {
+                    lp.bottomMargin = bottomPaddingPx;
+                    tvTotal.setLayoutParams(lp);
+                }
+            }
+
+            if (rv != null) {
+                rv.setClipToPadding(false);
+                rv.setPadding((int) (10 * density), (int) (5 * density), (int) (10 * density), (int) (5 * density));
+            }
+        }
+    }
+
+
+    @Override
+    public void onPaddingChanged() {
+        updateRecyclerViewPadding();
     }
 
 

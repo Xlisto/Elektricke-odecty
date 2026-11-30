@@ -886,6 +886,7 @@ public class SubscriptionPointFragment extends Fragment implements OnPaddingChan
             int bottomPaddingPx = mainAct.isNavRail()
                     ? mainAct.getEffectiveNavBarInsetBottom() + (int) (16 * density)
                     : mainAct.getEffectiveNavBarInsetBottom() + (int) (112 * density);
+            bottomPaddingPx = Math.max(bottomPaddingPx, mainAct.getImeInsetBottom() + (int) (16 * density));
             int leftPaddingPx = mainAct.getLeftNavTotalWidth();
             int rightPaddingPx = mainAct.getEffectiveNavBarInsetRight();
 

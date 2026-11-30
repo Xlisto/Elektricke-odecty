@@ -35,9 +35,9 @@
         </receiver>
         <activity
             android:name=".MainActivity"
-
             android:exported="true"
-            android:theme="@style/Theme.Odecty.NoActionBar">
+            android:theme="@style/Theme.Odecty.NoActionBar"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 

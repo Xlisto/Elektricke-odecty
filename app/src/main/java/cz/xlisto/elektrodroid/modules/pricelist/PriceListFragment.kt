@@ -721,6 +721,11 @@ class PriceListFragment : Fragment(), OnPaddingChangeListener, OnTopBarOffsetCha
 
     override fun onPaddingChanged() {
         updateRecyclerViewPadding()
+        for (child in childFragmentManager.fragments) {
+            if (child.isVisible && child is OnPaddingChangeListener) {
+                child.onPaddingChanged()
+            }
+        }
     }
 
     override fun onTopBarOffsetChanged(hiddenPx: Int) {
@@ -934,6 +939,7 @@ class PriceListFragment : Fragment(), OnPaddingChangeListener, OnTopBarOffsetCha
         priceListAdapter?.selectedIds?.addAll(selectedIds)
 
         val layoutManager = LinearLayoutManager(requireContext())
+        rv.setHasFixedSize(true)
         rv.adapter = priceListAdapter
         rv.layoutManager = layoutManager
         updateSelectionUiState()
@@ -1200,38 +1206,27 @@ class PriceListFragment : Fragment(), OnPaddingChangeListener, OnTopBarOffsetCha
      * @param showAfterRotation Zda se má provést obnova detailu po otočení obrazovky
      */
     private fun showDetailPriceFragment(showAfterRotation: Boolean) {
-        var fragment: PriceListDetailFragment?
-        if (showAfterRotation && idFragment != 0) {
-            fragment =
-                requireActivity().supportFragmentManager.findFragmentById(idFragment) as? PriceListDetailFragment
-            if (fragment != null) {
-                requireActivity().supportFragmentManager.beginTransaction().remove(fragment)
-                    .commit()
-            }
+        val existing =
+            childFragmentManager.findFragmentById(R.id.fl_price_list_right) as? PriceListDetailFragment
+        if (showAfterRotation && existing != null && !DetectScreenMode.isLandscape(requireActivity())) {
+            childFragmentManager.beginTransaction().remove(existing).commit()
             idFragment = 0
+            return
         }
         if (DetectScreenMode.isLandscape(requireActivity())) {
             if (idSelectedPriceList != -1L) {
-                if (idFragment == 0) {
-                    fragment = PriceListDetailFragment.newInstance(idSelectedPriceList, true)
+                if (existing == null || !existing.isAdded || existing.view == null) {
+                    val fragment = PriceListDetailFragment.newInstance(idSelectedPriceList, true)
                     childFragmentManager.beginTransaction()
                         .replace(R.id.fl_price_list_right, fragment)
                         .commit()
-                    idFragment = fragment.id
+                    idFragment = R.id.fl_price_list_right
                 } else {
-                    fragment =
-                        childFragmentManager.findFragmentById(idFragment) as? PriceListDetailFragment
-                    fragment?.loadPrice(idSelectedPriceList)
+                    existing.loadPrice(idSelectedPriceList)
                 }
-            } else {
-                if (idFragment != 0) {
-                    fragment =
-                        requireActivity().supportFragmentManager.findFragmentById(idFragment) as? PriceListDetailFragment
-                    if (fragment != null) {
-                        childFragmentManager.beginTransaction().remove(fragment).commit()
-                        idFragment = 0
-                    }
-                }
+            } else if (existing != null) {
+                childFragmentManager.beginTransaction().remove(existing).commit()
+                idFragment = 0
             }
         }
     }

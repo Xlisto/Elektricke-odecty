@@ -47,6 +47,7 @@ import cz.xlisto.elektrodroid.dialogs.SelectHdoCategoryDialogFragment;
 import cz.xlisto.elektrodroid.dialogs.YesNoDialogFragment;
 import cz.xlisto.elektrodroid.models.HdoModel;
 import cz.xlisto.elektrodroid.models.SubscriptionPointModel;
+import cz.xlisto.elektrodroid.ui.OnPaddingChangeListener;
 import cz.xlisto.elektrodroid.utils.Keyboard;
 import cz.xlisto.elektrodroid.utils.NetworkUtil;
 import cz.xlisto.elektrodroid.utils.SubscriptionPoint;
@@ -61,7 +62,7 @@ import cz.xlisto.elektrodroid.utils.SubscriptionPoint;
  * {@code HdoSiteViewModel} pro asynchronní operace a uchovává dočasné výsledky v
  * interních polích.
  */
-public class HdoSiteFragment extends Fragment {
+public class HdoSiteFragment extends Fragment implements OnPaddingChangeListener {
 
     private static final String TAG = "HdoSiteFragment";
     private static final String FLAG_RESULT_SPINNER_DIALOG_FRAGMENT = "flagResultSpinnerDialogFragment";
@@ -504,6 +505,14 @@ public class HdoSiteFragment extends Fragment {
         Message message = new Message();
         message.what = 300;
         handler.sendMessageDelayed(message, 1000);
+    }
+
+
+    @Override
+    public void onPaddingChanged() {
+        if (getView() != null) {
+            updateEditorPadding(getView());
+        }
     }
 
 

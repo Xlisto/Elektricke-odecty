@@ -22,13 +22,14 @@ import java.util.Locale;
 import cz.xlisto.elektrodroid.MainActivity;
 import cz.xlisto.elektrodroid.R;
 import cz.xlisto.elektrodroid.models.HdoModel;
+import cz.xlisto.elektrodroid.ui.OnPaddingChangeListener;
 
 
 /**
  * Abstraktní třída pro přidání/editaci dat s časy HDO
  * Xlisto 26.05.2023 21:13
  */
-public class HdoAddEditFragmentAbstract extends Fragment {
+public class HdoAddEditFragmentAbstract extends Fragment implements OnPaddingChangeListener {
     static final String ARG_HOUR_FROM = "hourFrom";
     static final String ARG_MINUTE_FROM = "minuteFrom";
     static final String ARG_HOUR_UNTIL = "hourUntil";
@@ -125,6 +126,14 @@ public class HdoAddEditFragmentAbstract extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        if (getView() != null) {
+            updateEditorPadding(getView());
+        }
+    }
+
+
+    @Override
+    public void onPaddingChanged() {
         if (getView() != null) {
             updateEditorPadding(getView());
         }

@@ -3,17 +3,16 @@ package cz.xlisto.elektrodroid.modules.monthlyreading;
 
 import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
-import static androidx.annotation.Dimension.DP;
 import static cz.xlisto.elektrodroid.format.DecimalFormatHelper.df2;
 
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewTreeObserver;
 import android.widget.LinearLayout;
 import android.widget.TableLayout;
 import android.widget.TableRow;
@@ -93,6 +92,8 @@ public class MonthlyReadingDetailFragment extends Fragment implements OnPaddingC
     private TableLayout tlVt;
     private ViewGroup rlConsuption, rlPrice;
     private int screenWidth = 0;
+    private int lastMeasuredWidth = -1;
+    private boolean needsResize = true;
     private final TextView[][] tvsConsuption = new TextView[2][5];
     private TextView[][] tvsVt = new TextView[15][3];
     private String[] tableVt;
@@ -192,8 +193,6 @@ public class MonthlyReadingDetailFragment extends Fragment implements OnPaddingC
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        updateDetailPadding(view);
-        view.post(() -> updateDetailPadding(view));
         tvDate = view.findViewById(R.id.tvDateMonthDetail);
         tvDateScope = view.findViewById(R.id.tvDateScopeMonthDetail);
         TextView tvVT = view.findViewById(R.id.tvVTMonthDetail);
@@ -213,19 +212,12 @@ public class MonthlyReadingDetailFragment extends Fragment implements OnPaddingC
         tvsConsuption[0] = new TextView[]{tvVT, tvVTMetersStart, tvVTDash, tvVTMetersEnd, tvVTConsuption};
         tvsConsuption[1] = new TextView[]{tvNT, tvNTMetersStart, tvNTDash, tvNTMetersEnd, tvNTConsuption};
 
-        view.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
-            @Override
-            public void onGlobalLayout() {
-                if (isAdded()) {
-                    // Odstranění posluchače, aby se kód provedl pouze jednou
-                    view.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+        updateDetailPadding(view);
 
-                    // Nyní jsou rozměry k dispozici
-                    screenWidth = view.getWidth() - view.getPaddingStart() - view.getPaddingEnd();
-                    updateDateHeaderLayout(screenWidth);
-
-                    resizeTextViews();
-                }
+        view.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            int availableWidth = (right - left) - v.getPaddingStart() - v.getPaddingEnd();
+            if (availableWidth > 0 && (needsResize || availableWidth != lastMeasuredWidth)) {
+                applyWidthDependentLayout(availableWidth);
             }
         });
     }
@@ -244,11 +236,51 @@ public class MonthlyReadingDetailFragment extends Fragment implements OnPaddingC
         if (getView() != null) {
             updateDetailPadding(getView());
         }
+        bindReadingToUi(false);
+    }
+
+
+    /**
+     * Aktualizuje zobrazovaný měsíční odečet v již připojeném detailním fragmentu bez jeho znovuvytvoření.
+     *
+     * @param newIdCurrent      ID nově vybraného aktuálního měsíčního odečtu
+     * @param newIdPrevious     ID předchozího měsíčního odečtu
+     * @param newShowRegulPrice {@code true}, pokud se má zohlednit regulovaná cena
+     */
+    public void updateReading(long newIdCurrent, long newIdPrevious, boolean newShowRegulPrice) {
+        if (!isAdded()) return;
+        if (idCurrent == newIdCurrent && idPrevious == newIdPrevious && showRegulPrice == newShowRegulPrice) {
+            return;
+        }
+        idCurrent = newIdCurrent;
+        idPrevious = newIdPrevious;
+        showRegulPrice = newShowRegulPrice;
+        if (viewModel != null) {
+            viewModel.setShowRegulPrice(showRegulPrice);
+        }
+        Bundle args = getArguments();
+        if (args != null) {
+            args.putLong(ARG_ID_CURRENT, idCurrent);
+            args.putLong(ARG_ID_PREVIOUS, idPrevious);
+            args.putBoolean(ARG_SHOW_REGUL_PRICE, showRegulPrice);
+        }
+        loadMonthlyReading();
+        bindReadingToUi(true);
+    }
+
+
+    /**
+     * Naplní prvky uživatelského rozhraní aktuálně načtenými daty odečtu a cenovou tabulkou.
+     *
+     * @param forceRebuildTable {@code true} pro vynucené přestavění řádků tabulky
+     */
+    private void bindReadingToUi(boolean forceRebuildTable) {
+        if (tvDate == null || tlVt == null) return;
         // Pokud zatím nemáme načtené záznamy, pokusíme se je načíst.
         if (monthlyReadingCurrently == null || monthlyReadingPrevious == null) {
             loadMonthlyReading();
             if (monthlyReadingCurrently == null || monthlyReadingPrevious == null) {
-                Log.w(TAG, "Monthly readings not available in onResume() - skipping UI update");
+                Log.w(TAG, "Monthly readings not available in bindReadingToUi() - skipping UI update");
                 return; // nic dál nezobrazujeme, aby nedošlo k NPE
             }
         }
@@ -271,6 +303,8 @@ public class MonthlyReadingDetailFragment extends Fragment implements OnPaddingC
 
         if (calendar.getTimeInMillis() > (monthlyReadingCurrently.getDate())) {
             tableVt[13] = getResources().getString(R.string.cinnost_operatora_trhu);
+        } else {
+            tableVt[13] = getResources().getString(R.string.provoz_nesitove_infrastruktury);
         }
 
         tvDate.setText(String.valueOf(ViewHelper.convertLongToDate(monthlyReadingCurrently.getDate())));
@@ -279,7 +313,6 @@ public class MonthlyReadingDetailFragment extends Fragment implements OnPaddingC
         tvVTMetersStart.setText(df2.format(monthlyReadingPrevious.getVt()));
         tvNTMetersStart.setText(df2.format(monthlyReadingPrevious.getNt()));
 
-        tvVTMetersEnd.setText(df2.format(monthlyReadingCurrently.getVt()));
         tvVTMetersEnd.setText(String.format(getResources().getString(R.string.consuption2), monthlyReadingCurrently.getVt()));
         tvNTMetersEnd.setText(String.format(getResources().getString(R.string.consuption2), monthlyReadingCurrently.getNt()));
 
@@ -319,8 +352,31 @@ public class MonthlyReadingDetailFragment extends Fragment implements OnPaddingC
             tvDateScope.setVisibility(VISIBLE);
         }
 
-        if (tlVt.getChildCount() == 0)
+        if (forceRebuildTable) {
+            tlVt.removeAllViews();
+        }
+        if (tlVt.getChildCount() == 0) {
             tvsVt = createTable(tlVt, tableVt, priceArray, marginInPx, consuptionVt, consuptionNt, month);
+        }
+        needsResize = true;
+        View root = getView();
+        if (root != null) {
+            int availableWidth = root.getWidth() - root.getPaddingStart() - root.getPaddingEnd();
+            if (availableWidth > 0) {
+                applyWidthDependentLayout(availableWidth);
+            }
+        }
+    }
+
+
+    private void applyWidthDependentLayout(int availableWidth) {
+        if (!isAdded() || getContext() == null || availableWidth <= 0) return;
+        if (!needsResize && availableWidth == lastMeasuredWidth) return;
+        screenWidth = availableWidth;
+        lastMeasuredWidth = availableWidth;
+        needsResize = false;
+        updateDateHeaderLayout(availableWidth);
+        resizeTextViews();
     }
 
 
@@ -376,17 +432,19 @@ public class MonthlyReadingDetailFragment extends Fragment implements OnPaddingC
         int topPadding = mainActivity.getTopBarTotalHeight();
         int bottomPadding = mainActivity.getBottomPanelMarginPx();
 
-        view.setPadding(leftPadding, topPadding, rightPadding, bottomPadding);
+        if (view.getPaddingLeft() != leftPadding
+                || view.getPaddingTop() != topPadding
+                || view.getPaddingRight() != rightPadding
+                || view.getPaddingBottom() != bottomPadding) {
+            view.setPadding(leftPadding, topPadding, rightPadding, bottomPadding);
+        }
         if (view instanceof NestedScrollView) {
             ((NestedScrollView) view).setClipToPadding(false);
         }
-        view.post(() -> {
-            if (!isAdded() || getContext() == null) return;
-            int availableWidth = view.getWidth() - view.getPaddingStart() - view.getPaddingEnd();
-            screenWidth = availableWidth;
-            updateDateHeaderLayout(availableWidth);
-            resizeTextViews();
-        });
+        int availableWidth = view.getWidth() - leftPadding - rightPadding;
+        if (availableWidth > 0) {
+            applyWidthDependentLayout(availableWidth);
+        }
     }
 
 
@@ -504,57 +562,81 @@ public class MonthlyReadingDetailFragment extends Fragment implements OnPaddingC
      * @param rl        rodičovský kontejner použitý pro získání marginů a určení dostupné šířky
      */
     private void onMeasureTextViews(TextView[][] textViews, ViewGroup rl) {
-        float totalWidth = 0;
-        int textSize = 20;
+        if (!isAdded() || getContext() == null || textViews == null || textViews.length == 0
+                || textViews[0] == null || rl == null || rl.getVisibility() != VISIBLE || screenWidth <= 0) {
+            return;
+        }
         ViewGroup.MarginLayoutParams layoutParamsRl = (ViewGroup.MarginLayoutParams) rl.getLayoutParams();
+        int marginStartRl = layoutParamsRl != null ? layoutParamsRl.getMarginStart() : 0;
+        int marginEndRl = layoutParamsRl != null ? layoutParamsRl.getMarginEnd() : 0;
+        float availableWidth = screenWidth - marginStartRl - marginEndRl;
+        if (availableWidth <= 0) return;
 
-        int marginStartRl = layoutParamsRl.getMarginStart();
-        int marginEndRl = layoutParamsRl.getMarginEnd();
+        int rowCount = textViews.length;
+        int columnCount = textViews[0].length;
+        String[][] cellTexts = new String[rowCount][columnCount];
+        int[][] cellMargins = new int[rowCount][columnCount];
+        boolean hasAnyText = false;
 
-        while (totalWidth < (screenWidth - marginStartRl - marginEndRl)) {
-
-            //nastavení velikosti
-            for (TextView[] tvs : textViews) {
-                for (TextView tv : tvs) {
-                    if (tv != null)//nutné při skrytí NT sazeb
-                        tv.setTextSize(DP, textSize);
+        for (int j = 0; j < rowCount; j++) {
+            TextView[] row = textViews[j];
+            if (row == null) continue;
+            for (int i = 0; i < columnCount && i < row.length; i++) {
+                TextView tv = row[i];
+                if (tv == null || tv.getVisibility() == GONE) continue;
+                String text = tv.getText() != null ? tv.getText().toString() : "";
+                cellTexts[j][i] = text;
+                if (!text.isEmpty()) {
+                    hasAnyText = true;
+                }
+                if (tv.getLayoutParams() instanceof ViewGroup.MarginLayoutParams lp) {
+                    cellMargins[j][i] = lp.getMarginStart() + lp.getMarginEnd();
                 }
             }
+        }
+        if (!hasAnyText) return;
 
-            textSize++;
+        float extraWidth = DensityUtils.dpToPx(requireContext(), 10);
+        Paint paintNormal = new Paint();
+        Paint paintBold = new Paint();
+        paintBold.setTypeface(Typeface.DEFAULT_BOLD);
 
-            int columnCount = textViews[0].length;
-            totalWidth = 0;
-            Paint paintNormal = new Paint();
-            Paint paintBold = new Paint();
+        int lo = 20;
+        int hi = 200;
+        int bestTextSize = lo;
+        while (lo <= hi) {
+            int mid = (lo + hi) >>> 1;
+            paintNormal.setTextSize(mid);
+            paintBold.setTextSize(mid);
+            float totalWidth = extraWidth;
             for (int i = 0; i < columnCount; i++) {
-
-                paintNormal.setTextSize(textSize);
-                paintBold.setTypeface(Typeface.DEFAULT_BOLD);
-                paintBold.setTextSize(textSize);
-
-                float width;
                 float maxWidth = 0;
-                for (int j = 0; j < textViews.length; j++) {
-                    TextView[] tvs = textViews[j];
-                    StringBuilder text = new StringBuilder();
-                    if (tvs[i] == null) //nutné při skrytí NT sazeb
-                        continue;
-                    text.append(tvs[i].getText().toString());
-                    TableRow.LayoutParams layoutParamsTableRow = (TableRow.LayoutParams) tvs[i].getLayoutParams();
-                    int marginStart = layoutParamsTableRow.getMarginStart();
-                    int marginEnd = layoutParamsTableRow.getMarginEnd();
-                    int margin = marginStart + marginEnd;
-                    if (j == 4 || j == 9 || j == 13)
-                        width = paintBold.measureText(text.toString()) + margin;
-                    else
-                        width = paintNormal.measureText(text.toString()) + margin;
-
-                    maxWidth = Math.max(maxWidth, width);
+                for (int j = 0; j < rowCount; j++) {
+                    String text = cellTexts[j][i];
+                    if (text == null) continue;
+                    Paint paint = (j == 4 || j == 9 || j == 13) ? paintBold : paintNormal;
+                    float width = paint.measureText(text) + cellMargins[j][i];
+                    if (width > maxWidth) {
+                        maxWidth = width;
+                    }
                 }
                 totalWidth += maxWidth;
             }
-            totalWidth += DensityUtils.dpToPx(requireContext(), 10);
+            if (totalWidth < availableWidth) {
+                bestTextSize = mid;
+                lo = mid + 1;
+            } else {
+                hi = mid - 1;
+            }
+        }
+
+        for (TextView[] row : textViews) {
+            if (row == null) continue;
+            for (TextView tv : row) {
+                if (tv != null && Math.abs(tv.getTextSize() - bestTextSize) > 0.5f) {
+                    tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, bestTextSize);
+                }
+            }
         }
     }
 

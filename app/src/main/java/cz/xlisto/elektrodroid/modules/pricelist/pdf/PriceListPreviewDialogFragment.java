@@ -107,7 +107,7 @@ public class PriceListPreviewDialogFragment extends DialogFragment {
         Dialog dialog = super.onCreateDialog(savedInstanceState);
         Window window = dialog.getWindow();
         if (window != null) {
-            WindowCompat.setDecorFitsSystemWindows(window, false);
+            WindowCompat.enableEdgeToEdge(window);
             WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
             controller.setAppearanceLightStatusBars(false);
             controller.setAppearanceLightNavigationBars(false);

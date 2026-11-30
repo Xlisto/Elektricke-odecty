@@ -24,6 +24,7 @@ import cz.xlisto.elektrodroid.R;
 import cz.xlisto.elektrodroid.dialogs.MonthlyReadingFilterDialogFragment;
 import cz.xlisto.elektrodroid.ownview.ViewHelper;
 import cz.xlisto.elektrodroid.shp.ShPMonthlyReading;
+import cz.xlisto.elektrodroid.ui.OnPaddingChangeListener;
 
 
 /**
@@ -33,7 +34,7 @@ import cz.xlisto.elektrodroid.shp.ShPMonthlyReading;
  * přepínat zohlednění regulovaných cen v r. 2023 a vybrat filtrované období. Změny se do nastavení
  * a nadřazeného fragmentu aplikují po stisknutí tlačítka POUŽÍT.
  */
-public class MonthlyReadingSettingsFragment extends Fragment {
+public class MonthlyReadingSettingsFragment extends Fragment implements OnPaddingChangeListener {
 
     /**
      * Klíč příznaku pro výsledek předaný při uložení změn nastavení zobrazení.
@@ -107,6 +108,14 @@ public class MonthlyReadingSettingsFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        if (getView() != null) {
+            updateSettingsPadding(getView());
+        }
+    }
+
+
+    @Override
+    public void onPaddingChanged() {
         if (getView() != null) {
             updateSettingsPadding(getView());
         }

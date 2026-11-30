@@ -7,7 +7,6 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 
 import androidx.core.text.HtmlCompat;
-import android.transition.TransitionManager;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -27,7 +26,9 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import cz.xlisto.elektrodroid.R;
 import cz.xlisto.elektrodroid.databaze.DataMonthlyReadingSource;
@@ -47,6 +48,7 @@ import cz.xlisto.elektrodroid.utils.DetectScreenMode;
 import cz.xlisto.elektrodroid.utils.DifferenceDate;
 import cz.xlisto.elektrodroid.utils.FragmentChange;
 import cz.xlisto.elektrodroid.utils.TextSizeAdjuster;
+import cz.xlisto.elektrodroid.utils.UIHelper;
 
 
 /**
@@ -89,6 +91,10 @@ public class MonthlyReadingAdapter extends RecyclerView.Adapter<MonthlyReadingAd
     private int selectedPosition;
     /** Posluchač událostí klepnutí na položku odečtu. */
     private OnClickItemListener onClickItemListener;
+    /**
+     * Mezipaměť načtených ceníků podle jejich ID, aby se při bindování neotevírala databáze opakovaně.
+     */
+    private final Map<Long, PriceListModel> priceListCache = new HashMap<>();
 
 
     /**
@@ -205,10 +211,7 @@ public class MonthlyReadingAdapter extends RecyclerView.Adapter<MonthlyReadingAd
         MonthlyReadingModel monthlyReadingPrevious;
         Context context = holder.rootRelativeLayout.getContext();
 
-        DataPriceListSource dataPriceListSource = new DataPriceListSource(context);
-        dataPriceListSource.open();
-        PriceListModel priceList = dataPriceListSource.readPrice(items.get(position).getPriceListId());
-        dataPriceListSource.close();
+        PriceListModel priceList = getPriceListCached(context, monthlyReading.getPriceListId());
 
         if (priceList != null) {
             holder.tvPriceList.setText(priceList.getName());
@@ -317,23 +320,36 @@ public class MonthlyReadingAdapter extends RecyclerView.Adapter<MonthlyReadingAd
         }
 
         holder.rootRelativeLayout.setOnClickListener(v -> {
-            if (showButtons >= 0) {
+            int adapterPosition = holder.getBindingAdapterPosition();
+            if (adapterPosition == RecyclerView.NO_POSITION) return;
+
+            UIHelper.beginSnappyTransition(recyclerView);
+
+            if (showButtons >= 0 && showButtons != adapterPosition) {
                 RecyclerView.ViewHolder viewHolder = recyclerView.findViewHolderForAdapterPosition(showButtons);
-                if (viewHolder != null)
-                    viewHolder.itemView.findViewById(R.id.lnButtonsMonthlyItem).setVisibility(View.GONE);
+                if (viewHolder != null) {
+                    View prevButtons = viewHolder.itemView.findViewById(R.id.lnButtonsMonthlyItem);
+                    if (prevButtons != null) {
+                        prevButtons.setVisibility(View.GONE);
+                    }
+                }
             }
 
-            TransitionManager.beginDelayedTransition(recyclerView);
-            if (showButtons >= 0 && showButtons == position) {
+            if (showButtons >= 0 && showButtons == adapterPosition) {
                 showButtons = -1;
+                showButtons(holder, adapterPosition);
                 if (onClickItemListener != null)
                     onClickItemListener.setClickPriceListListener(-1L, -1L);
             } else {
-                showButtons = position;
-                if (onClickItemListener != null && monthlyReadingPrevious != null)
-                    onClickItemListener.setClickPriceListListener(monthlyReading.getId(), monthlyReadingPrevious.getId());
+                showButtons = adapterPosition;
+                showButtons(holder, adapterPosition);
+                if (onClickItemListener != null) {
+                    if (monthlyReadingPrevious != null)
+                        onClickItemListener.setClickPriceListListener(monthlyReading.getId(), monthlyReadingPrevious.getId());
+                    else
+                        onClickItemListener.setClickPriceListListener(-1L, -1L);
+                }
             }
-            showButtons(holder, position);
 
         });
 
@@ -472,6 +488,31 @@ public class MonthlyReadingAdapter extends RecyclerView.Adapter<MonthlyReadingAd
         }
 
         showButtons(holder, position);
+    }
+
+
+    /**
+     * Vrátí model ceníku z mezipaměti adaptéru, případně jej jednorázově načte z databáze.
+     *
+     * @param context     kontext aplikace
+     * @param priceListId identifikátor ceníku
+     * @return model ceníku, nebo {@code null}, pokud neexistuje
+     */
+    private PriceListModel getPriceListCached(@NonNull Context context, long priceListId) {
+        if (priceListId <= 0) return null;
+        if (priceListCache.containsKey(priceListId)) {
+            return priceListCache.get(priceListId);
+        }
+        DataPriceListSource dataPriceListSource = new DataPriceListSource(context);
+        dataPriceListSource.open();
+        PriceListModel priceList;
+        try {
+            priceList = dataPriceListSource.readPrice(priceListId);
+        } finally {
+            dataPriceListSource.close();
+        }
+        priceListCache.put(priceListId, priceList);
+        return priceList;
     }
 
 

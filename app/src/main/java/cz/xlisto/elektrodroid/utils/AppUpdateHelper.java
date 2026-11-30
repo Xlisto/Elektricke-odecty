@@ -187,6 +187,7 @@ public class AppUpdateHelper {
                 }
             }
         });
+        UIHelper.applySnackbarAnchor(snackbar, rootView);
         snackbar.show();
     }
 

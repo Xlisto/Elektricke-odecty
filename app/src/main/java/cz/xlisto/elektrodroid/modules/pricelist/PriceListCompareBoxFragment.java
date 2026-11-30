@@ -235,7 +235,7 @@ public class PriceListCompareBoxFragment extends Fragment implements OnPaddingCh
         int bottomPadding = mainActivity.getBottomPanelMarginPx();
         if (getView() != null) {
             getView().setPadding(
-                    mainActivity.getLeftNavTotalWidth() + mainActivity.getEffectiveNavBarInsetLeft(),
+                    mainActivity.getLeftNavTotalWidth(),
                     topPadding,
                     mainActivity.getEffectiveNavBarInsetRight(),
                     bottomPadding

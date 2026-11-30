@@ -40,9 +40,10 @@ public class NotificationHelper {
      */
     public static void showNotificationWarningSnackbar(View view, String message) {
         if (view == null) return;
-        Snackbar.make(view, message, Snackbar.LENGTH_LONG)
-                .setAction(R.string.enable, v -> openNotificationSettings(view.getContext()))
-                .show();
+        Snackbar snackbar = Snackbar.make(view, message, Snackbar.LENGTH_LONG)
+                .setAction(R.string.enable, v -> openNotificationSettings(view.getContext()));
+        UIHelper.applySnackbarAnchor(snackbar, view);
+        snackbar.show();
     }
 
 

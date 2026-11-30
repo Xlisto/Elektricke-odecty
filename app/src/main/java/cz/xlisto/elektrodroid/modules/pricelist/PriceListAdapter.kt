@@ -2,7 +2,6 @@ package cz.xlisto.elektrodroid.modules.pricelist
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.transition.TransitionManager
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -31,6 +30,7 @@ import cz.xlisto.elektrodroid.utils.Calculation
 import cz.xlisto.elektrodroid.utils.DetectScreenMode
 import cz.xlisto.elektrodroid.utils.FragmentChange
 import cz.xlisto.elektrodroid.utils.Round
+import cz.xlisto.elektrodroid.utils.UIHelper
 
 /**
  * Adaptér RecyclerView pro zobrazení a správu položek ceníků podle pravidel Material Design 3.
@@ -235,20 +235,28 @@ class PriceListAdapter(
             holder.rbSelectItem.visibility = View.GONE
 
             holder.cardView.setOnClickListener {
-                TransitionManager.beginDelayedTransition(recyclerView)
+                val adapterPosition = holder.bindingAdapterPosition
+                if (adapterPosition == RecyclerView.NO_POSITION) return@setOnClickListener
 
-                if (showButtons == position) {
-                    showButtons = -1
-                    onClickItemListener.setClickPriceListListener(null)
-                    setShowIdItem(-1)
-                } else {
-                    showButtons = position
-                    onClickItemListener.setClickPriceListListener(priceList)
-                    setShowIdItem(priceList.id)
+                UIHelper.beginSnappyTransition(recyclerView)
+
+                if (showButtons >= 0 && showButtons != adapterPosition) {
+                    val previousHolder = recyclerView.findViewHolderForAdapterPosition(showButtons)
+                    previousHolder?.itemView?.findViewById<View>(R.id.lnButtonsPriceListItem)?.visibility =
+                        View.GONE
                 }
 
-                setShowPositionItem(position)
-                updateButtonsVisibility(holder, position)
+                if (showButtons == adapterPosition) {
+                    showButtons = -1
+                    setShowIdItem(-1)
+                    updateButtonsVisibility(holder, adapterPosition)
+                    onClickItemListener.setClickPriceListListener(null)
+                } else {
+                    showButtons = adapterPosition
+                    setShowIdItem(priceList.id)
+                    updateButtonsVisibility(holder, adapterPosition)
+                    onClickItemListener.setClickPriceListListener(priceList)
+                }
             }
 
             holder.btnDetail.setOnClickListener {

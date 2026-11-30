@@ -45,6 +45,7 @@ import cz.xlisto.elektrodroid.dialogs.YesNoDialogFragment;
 import cz.xlisto.elektrodroid.models.PriceListModel;
 import cz.xlisto.elektrodroid.ownview.LabelEditText;
 import cz.xlisto.elektrodroid.ownview.ViewHelper;
+import cz.xlisto.elektrodroid.ui.OnPaddingChangeListener;
 import cz.xlisto.elektrodroid.utils.Keyboard;
 import cz.xlisto.elektrodroid.utils.ReadRawJSON;
 
@@ -56,7 +57,7 @@ import cz.xlisto.elektrodroid.utils.ReadRawJSON;
  * v aplikaci. Obsahuje metody pro nastavení adaptérů, načítání regulovaných cen,
  * a manipulaci s různými widgety uživatelského rozhraní.
  */
-public abstract class PriceListAddEditAbstract extends Fragment {
+public abstract class PriceListAddEditAbstract extends Fragment implements OnPaddingChangeListener {
 
     final public static String TAG = "PriceListAddEditAbstract";
     static final String BTN_FROM = "btnFrom";
@@ -168,6 +169,14 @@ public abstract class PriceListAddEditAbstract extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        if (getView() != null) {
+            updateEditorPadding(getView());
+        }
+    }
+
+
+    @Override
+    public void onPaddingChanged() {
         if (getView() != null) {
             updateEditorPadding(getView());
         }

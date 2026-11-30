@@ -5,10 +5,11 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?android:colorBackground"
+    android:baselineAligned="false"
     android:orientation="horizontal"
     tools:ignore="Overdraw">
 
-    <RelativeLayout
+    <FrameLayout
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
@@ -19,14 +20,14 @@
             android:id="@+id/tvMonthlyReadingFilter"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_alignParentStart="true"
-            android:layout_alignParentTop="true"
+            android:layout_gravity="top|start"
             android:layout_marginStart="5dp"
             android:visibility="gone" />
 
         <TextView
             android:id="@+id/tvAlertMonthlyReading"
             style="@style/StyleTvAlert"
+            android:layout_gravity="center"
             android:text="@string/create_place" />
 
         <cz.xlisto.elektrodroid.ownview.ContextMenuRecyclerView
@@ -42,7 +43,7 @@
             android:id="@+id/tvBalanceStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_alignParentTop="true"
+            android:layout_gravity="top"
             android:layout_marginStart="5dp"
             android:layout_marginEnd="5dp"
             android:background="@drawable/shape_monthly_reading_yes"
@@ -57,8 +58,7 @@
             android:id="@+id/fab"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_alignParentEnd="true"
-            android:layout_alignParentBottom="true"
+            android:layout_gravity="bottom|end"
             android:layout_margin="@dimen/fab_margin"
             android:clickable="true"
             android:contentDescription="@string/add_nem_monthly_reading"
@@ -66,7 +66,7 @@
             android:src="@drawable/ic_add_24"
             app:backgroundTint="?attr/colorPrimaryContainer"
             app:tint="?attr/colorOnPrimaryContainer" />
-    </RelativeLayout>
+    </FrameLayout>
 
     <androidx.fragment.app.FragmentContainerView
         android:id="@+id/fragmentContainerViewDetail"

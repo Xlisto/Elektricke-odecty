@@ -250,7 +250,9 @@ public class PriceListDetailFragment extends Fragment implements OnPaddingChange
                 ? (int) (2 * density)
                 : act.getLeftNavTotalWidth() + (int) (2 * density);
 
-        int rightPaddingPx = (int) (5 * density);
+        int rightPaddingPx = isRightColumn
+                ? (int) (5 * density)
+                : act.getEffectiveNavBarInsetRight() + (int) (5 * density);
 
         View v = getView();
         if (v == null) return;

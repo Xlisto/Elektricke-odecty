@@ -136,6 +136,8 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
     private int navBarInsetBottom = 0;
     private int navBarInsetLeft = 0;
     private int navBarInsetRight = 0;
+    private int imeInsetBottom = 0;
+    private boolean insetsInitialized = false;
     private DrawerLayout drawerLayout;
     private ActionBarDrawerToggle drawerToggle;
     private Toolbar toolbar;
@@ -210,10 +212,22 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.drawer_layout), (v, insets) -> {
             Insets sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
+            boolean changed = !insetsInitialized
+                    || statusBarInsetTop != sysBars.top
+                    || navBarInsetBottom != sysBars.bottom
+                    || navBarInsetLeft != sysBars.left
+                    || navBarInsetRight != sysBars.right
+                    || imeInsetBottom != ime.bottom;
+            insetsInitialized = true;
+            if (!changed) {
+                return insets;
+            }
             statusBarInsetTop = sysBars.top;
             navBarInsetBottom = sysBars.bottom;
             navBarInsetLeft = sysBars.left;
             navBarInsetRight = sysBars.right;
+            imeInsetBottom = ime.bottom;
 
             updateTopBarPadding();
             updateFloatingNavCardMargins();
@@ -222,6 +236,7 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
         });
 
         NavigationView navigationView = findViewById(R.id.nav_view);
+        setupNavigationDrawerInsets(navigationView);
         shPMainActivity = new ShPMainActivity(getApplicationContext());
 
         //Horní toolbar + zobrazení tlačítka
@@ -974,6 +989,16 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
 
 
     /**
+     * Vrátí aktuální spodní inset softwarové klávesnice (IME) v pixelech.
+     *
+     * @return Spodní inset klávesnice v pixelech ({@code 0}, pokud není zobrazena)
+     */
+    public int getImeInsetBottom() {
+        return imeInsetBottom;
+    }
+
+
+    /**
      * Přepne spodní plovoucí navigační panel do kompaktního nebo plného zobrazení
      * a při zapnutém skrývání horní lišty synchronně skryje nebo zobrazí AppBar.
      *
@@ -1013,14 +1038,16 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
 
 
     /**
-     * Vrátí aktuální spodní odsazení (v pixelech) od spodní hrany obrazovky nad plovoucí navigační panel.
+     * Vrátí aktuální spodní odsazení (v pixelech) od spodní hrany obrazovky nad plovoucí navigační panel
+     * nebo nad zobrazenou softwarovou klávesnici (IME), podle toho, co je vyšší.
      *
      * @return Spodní odsazení v pixelech
      */
     public int getBottomPanelMarginPx() {
-        return floatingNavManager != null
+        int panelMargin = floatingNavManager != null
                 ? floatingNavManager.getBottomPanelMarginPx()
                 : (navBarInsetBottom + (int) (100 * getResources().getDisplayMetrics().density));
+        return Math.max(panelMargin, imeInsetBottom);
     }
 
 
@@ -1102,12 +1129,65 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
      */
     public int getTopBarTotalHeight() {
         float density = getResources().getDisplayMetrics().density;
-        if (blurView != null && blurView.getHeight() > 0) {
-            return blurView.getHeight();
-        }
         Toolbar tb = toolbar != null ? toolbar : findViewById(R.id.toolbar);
         int toolbarHeight = (tb != null && tb.getHeight() > 0) ? tb.getHeight() : (int) (56 * density);
         return statusBarInsetTop + toolbarHeight;
+    }
+
+
+    /**
+     * Nastaví aplikaci systémových insetů (stavová lišta, navigační lišta a výřez displeje)
+     * pro vysouvací navigační menu ({@link NavigationView}), aby nedocházelo k překryvu hlavičky
+     * ani spodních položek seznamu.
+     *
+     * @param navigationView Instance vysouvacího {@link NavigationView}
+     */
+    private void setupNavigationDrawerInsets(@Nullable NavigationView navigationView) {
+        if (navigationView == null) return;
+
+        View headerView = navigationView.getHeaderCount() > 0 ? navigationView.getHeaderView(0) : null;
+        View headerContent = headerView != null ? headerView.findViewById(R.id.navHeaderContent) : null;
+        int baseHeaderStart = headerContent != null ? headerContent.getPaddingStart() : 0;
+        int baseHeaderTop = headerContent != null ? headerContent.getPaddingTop() : 0;
+        int baseHeaderEnd = headerContent != null ? headerContent.getPaddingEnd() : 0;
+        int baseHeaderBottom = headerContent != null ? headerContent.getPaddingBottom() : 0;
+
+        View menuView = navigationView.findViewById(com.google.android.material.R.id.design_navigation_view);
+        int baseMenuStart = menuView != null ? menuView.getPaddingStart() : 0;
+        int baseMenuTop = menuView != null ? menuView.getPaddingTop() : 0;
+        int baseMenuEnd = menuView != null ? menuView.getPaddingEnd() : 0;
+        int baseMenuBottom = menuView != null ? menuView.getPaddingBottom() : 0;
+        if (menuView instanceof ViewGroup vg) {
+            vg.setClipToPadding(false);
+        }
+
+        ViewCompat.setOnApplyWindowInsetsListener(navigationView, (v, insets) -> {
+            Insets sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            boolean isRtl = v.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+            int startInset = isRtl ? sysBars.right : sysBars.left;
+
+            if (headerContent != null) {
+                int targetStart = baseHeaderStart + startInset;
+                int targetTop = baseHeaderTop + sysBars.top;
+                if (headerContent.getPaddingStart() != targetStart
+                        || headerContent.getPaddingTop() != targetTop
+                        || headerContent.getPaddingEnd() != baseHeaderEnd
+                        || headerContent.getPaddingBottom() != baseHeaderBottom) {
+                    headerContent.setPaddingRelative(targetStart, targetTop, baseHeaderEnd, baseHeaderBottom);
+                }
+            }
+            if (menuView != null) {
+                int targetStart = baseMenuStart + startInset;
+                int targetBottom = baseMenuBottom + sysBars.bottom;
+                if (menuView.getPaddingStart() != targetStart
+                        || menuView.getPaddingTop() != baseMenuTop
+                        || menuView.getPaddingEnd() != baseMenuEnd
+                        || menuView.getPaddingBottom() != targetBottom) {
+                    menuView.setPaddingRelative(targetStart, baseMenuTop, baseMenuEnd, targetBottom);
+                }
+            }
+            return insets;
+        });
     }
 
 
@@ -1246,19 +1326,29 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
         if (floatingNavCard != null) {
             ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) floatingNavCard.getLayoutParams();
             if (lp != null) {
-                lp.leftMargin = baseMargin + getEffectiveNavBarInsetLeft();
-                lp.rightMargin = baseMargin + getEffectiveNavBarInsetRight();
-                lp.bottomMargin = baseMargin + getEffectiveNavBarInsetBottom();
-                floatingNavCard.setLayoutParams(lp);
+                int targetLeft = baseMargin + getEffectiveNavBarInsetLeft();
+                int targetRight = baseMargin + getEffectiveNavBarInsetRight();
+                int targetBottom = baseMargin + getEffectiveNavBarInsetBottom();
+                if (lp.leftMargin != targetLeft || lp.rightMargin != targetRight || lp.bottomMargin != targetBottom) {
+                    lp.leftMargin = targetLeft;
+                    lp.rightMargin = targetRight;
+                    lp.bottomMargin = targetBottom;
+                    floatingNavCard.setLayoutParams(lp);
+                }
             }
         }
         if (floatingLeftNavCard != null) {
             ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) floatingLeftNavCard.getLayoutParams();
             if (lp != null) {
-                lp.leftMargin = baseMargin + getEffectiveNavBarInsetLeft();
-                lp.topMargin = (int) (8 * density);
-                lp.bottomMargin = baseMargin + getEffectiveNavBarInsetBottom();
-                floatingLeftNavCard.setLayoutParams(lp);
+                int targetLeft = baseMargin + getEffectiveNavBarInsetLeft();
+                int targetTop = (int) (8 * density);
+                int targetBottom = baseMargin + getEffectiveNavBarInsetBottom();
+                if (lp.leftMargin != targetLeft || lp.topMargin != targetTop || lp.bottomMargin != targetBottom) {
+                    lp.leftMargin = targetLeft;
+                    lp.topMargin = targetTop;
+                    lp.bottomMargin = targetBottom;
+                    floatingLeftNavCard.setLayoutParams(lp);
+                }
             }
         }
     }

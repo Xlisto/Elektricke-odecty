@@ -294,6 +294,7 @@ public class MonthlyReadingFragment extends Fragment implements OnPaddingChangeL
         updateFilterLabel();
 
         if (rv != null) {
+            rv.setHasFixedSize(true);
             rv.addOnScrollListener(new FloatingNavScrollListener(compact -> {
                 if (getActivity() instanceof MainActivity) {
                     ((MainActivity) getActivity()).setBottomNavCompact(compact);
@@ -592,14 +593,19 @@ public class MonthlyReadingFragment extends Fragment implements OnPaddingChangeL
     private void showDetailFragment(long idCurrentlyReading, long idPreviousReading) {
         if (DetectScreenMode.isLandscape(requireActivity())) {
             boolean showRegul = shPMonthlyReading != null && shPMonthlyReading.get(REGUL_PRICE, false);
-            MonthlyReadingDetailFragment monthlyReadingDetailFragment = MonthlyReadingDetailFragment.newInstance(idCurrentlyReading, idPreviousReading, showRegul);
-            if (idCurrentlyReading >= 0 && idPreviousReading >= 0)
+            Fragment existing = getChildFragmentManager().findFragmentById(R.id.fragmentContainerViewDetail);
+            if (idCurrentlyReading >= 0 && idPreviousReading >= 0) {
+                if (existing instanceof MonthlyReadingDetailFragment detailFragment && detailFragment.isAdded()) {
+                    detailFragment.updateReading(idCurrentlyReading, idPreviousReading, showRegul);
+                    return;
+                }
+                MonthlyReadingDetailFragment monthlyReadingDetailFragment = MonthlyReadingDetailFragment.newInstance(idCurrentlyReading, idPreviousReading, showRegul);
                 getChildFragmentManager().beginTransaction()
                         .replace(R.id.fragmentContainerViewDetail, monthlyReadingDetailFragment, MonthlyReadingDetailFragment.TAG)
                         .commit();
-            else {
+            } else if (existing != null) {
                 getChildFragmentManager().beginTransaction()
-                        .replace(R.id.fragmentContainerViewDetail, new Fragment())
+                        .remove(existing)
                         .commit();
             }
         }
