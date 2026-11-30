@@ -24,6 +24,8 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 
 import cz.xlisto.elektrodroid.MainActivity;
@@ -68,6 +70,7 @@ public class InvoiceDetailFragment extends Fragment implements OnPaddingChangeLi
     private ShPInvoiceDetail shPInvoiceDetail;
     private ArrayList<InvoiceModel> invoices;
     private final ArrayList<SummaryInvoiceModel> summaryInvoices = new ArrayList<>();
+    private final Map<Long, PriceListModel> priceListCache = new HashMap<>();
     private MySpinnerInvoiceDetailAdapter invoiceListAdapter;
     private MySpinnerInvoiceDetailAdapter.DatesInvoiceContainer datesInvoice;
 
@@ -282,26 +285,10 @@ public class InvoiceDetailFragment extends Fragment implements OnPaddingChangeLi
      */
     private void setRecyclerView() {
         invoiceDetailAdapter = new InvoiceDetailAdapter(requireActivity(), summaryInvoices);
+        rv.setHasFixedSize(true);
         rv.setAdapter(invoiceDetailAdapter);
 
         rv.setLayoutManager(new LinearLayoutManager(getActivity()));
-        rv.getViewTreeObserver().removeOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
-            @Override
-            public boolean onPreDraw() {
-                rv.getViewTreeObserver().removeOnPreDrawListener(this);
-                rv.getMeasuredHeight();
-
-                for (int i = 0; i < rv.getChildCount(); i++) {
-                    View v = rv.getChildAt(i);
-                    v.setAlpha(1.0f);
-                    v.animate().alpha(0.0f).translationY(0)
-                            .setDuration(500)
-                            .setStartDelay((long) i * 15 * 500 / 100)
-                            .start();
-                }
-                return true;
-            }
-        });
         rv.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override
             public boolean onPreDraw() {
@@ -430,17 +417,25 @@ public class InvoiceDetailFragment extends Fragment implements OnPaddingChangeLi
 
 
     /**
-     * Načte ceník podle id uložený ve faktuře
+     * Načte ceník podle id uložený ve faktuře s využitím mezipaměti.
      *
      * @param invoice InvoiceModel - faktura
      * @return Objekt ceníku
      */
     private PriceListModel getPriceList(InvoiceModel invoice) {
+        long priceListId = invoice.getIdPriceList();
+        if (priceListCache.containsKey(priceListId)) {
+            return priceListCache.get(priceListId);
+        }
         DataPriceListSource dataPriceListSource = new DataPriceListSource(getActivity());
         dataPriceListSource.open();
-        PriceListModel priceList = dataPriceListSource.readPrice(invoice.getIdPriceList());
-        dataPriceListSource.close();
-        return priceList;
+        try {
+            PriceListModel priceList = dataPriceListSource.readPrice(priceListId);
+            priceListCache.put(priceListId, priceList);
+            return priceList;
+        } finally {
+            dataPriceListSource.close();
+        }
     }
 
 }

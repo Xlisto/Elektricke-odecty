@@ -912,6 +912,7 @@ public class BackupFragment extends Fragment implements NetworkCallbackImpl.Netw
     private void setupRecyclerViewLayoutManager() {
         if (recyclerView == null)
             return;
+        recyclerView.setHasFixedSize(true);
 
         if (getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
             recyclerView.setLayoutManager(new GridLayoutManager(requireActivity(), 2));

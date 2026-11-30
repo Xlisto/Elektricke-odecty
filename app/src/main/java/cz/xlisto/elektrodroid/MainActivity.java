@@ -146,6 +146,7 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
     private ConnectivityManager connectivityManager;
     private ConnectivityManager.NetworkCallback pendingUploadNetworkCallback;
     private int orientation, selectedItemIndex = -1;
+    private boolean isSyncingBottomNav = false;
     private boolean secondClick = false;
     private boolean selectionNavigationActive = false;
     @Nullable
@@ -283,231 +284,117 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
 
         //spodní lišta
         myBottomNavigationView.setOnItemSelectedListener(item -> {
-            long itemId = item.getItemId();
-            uncheckAllMenuItems(myNavigationView.getMenu());
-            selectedItemIndex = -1;
-            if (itemId == R.id.meni_dashboard) {
-                navigationView.setCheckedItem(R.id.menu_dashboard);
-                myNavigationView.setCheckedItem(myNavigationView.getMenu().getItem(0).setChecked(true));
-                selectedItemIndex = 0;
-                shPMainActivity.set(ACTUAL_FRAGMENT, R.id.meni_dashboard);
-                actualFragment = createDashboardFragment();
-                FragmentChange.replace(MainActivity.this, actualFragment, ALPHA);
-                setToolbarTitle(getResources().getString(R.string.dashboard));
+            if (isSyncingBottomNav) {
                 return true;
             }
-            if (itemId == R.id.meni_prices) {
-                navigationView.setCheckedItem(R.id.menu_price_list);
-                myNavigationView.setCheckedItem(myNavigationView.getMenu().getItem(1).setChecked(true));
-                selectedItemIndex = 1;
-                shPMainActivity.set(ACTUAL_FRAGMENT, R.id.meni_prices);
-                actualFragment = PriceListFragment.newInstance(false, -1L);
-                FragmentChange.replace(MainActivity.this, actualFragment, ALPHA);
-                setToolbarTitle(getResources().getString(R.string.price_lists));
-                return true;
-            }
-            if (itemId == R.id.meni_monthly_readings) {
-                navigationView.setCheckedItem(R.id.menu_monthly_reads);
-                myNavigationView.setCheckedItem(myNavigationView.getMenu().getItem(2).setChecked(true));
-                selectedItemIndex = 2;
-                shPMainActivity.set(ACTUAL_FRAGMENT, R.id.meni_monthly_readings);
-                actualFragment = MonthlyReadingFragment.newInstance();
-                FragmentChange.replace(MainActivity.this, actualFragment, ALPHA);
-                setToolbarTitle(getResources().getString(R.string.month_reads));
-                return true;
-            }
-            if (itemId == R.id.meni_subscription_points) {
-                navigationView.setCheckedItem(R.id.menu_subscription_points);
-                myNavigationView.setCheckedItem(myNavigationView.getMenu().getItem(3).setChecked(true));
-                selectedItemIndex = 3;
-                shPMainActivity.set(ACTUAL_FRAGMENT, R.id.meni_subscription_points);
-                actualFragment = SubscriptionPointFragment.newInstance();
-                FragmentChange.replace(MainActivity.this, actualFragment, ALPHA);
-                setToolbarTitle(getResources().getString(R.string.subscription_points));
-                return true;
-            }
-            if (itemId == R.id.meni_invoice) {
-                navigationView.setCheckedItem(R.id.menu_invoices);
-                myNavigationView.setCheckedItem(myNavigationView.getMenu().getItem(4).setChecked(true));
-                selectedItemIndex = 4;
-                shPMainActivity.set(ACTUAL_FRAGMENT, -1);
-                actualFragment = InvoiceListFragment.newInstance();
-                FragmentChange.replace(MainActivity.this, actualFragment, ALPHA);
-                setToolbarTitle(getResources().getString(R.string.invoices));
-                return true;
-            }
-            return itemId == R.id.meni_nothing;
+            return selectMainNavigationItem(item.getItemId(), navigationView, true);
         });
 
         //levá lišta
-        myNavigationView.setNavigationItemSelectedListener(item -> {
-            uncheckAllMenuItems(myNavigationView.getMenu());
-            item.setChecked(true);
-            long itemId = item.getItemId();
-            if (itemId == R.id.meni_dashboard) {
-                navigationView.setCheckedItem(R.id.menu_dashboard);
-                myBottomNavigationView.setSelectedItemId(R.id.meni_dashboard);
-                shPMainActivity.set(ACTUAL_FRAGMENT, R.id.meni_dashboard);
-                actualFragment = createDashboardFragment();
-                FragmentChange.replace(MainActivity.this, actualFragment, ALPHA);
-                setToolbarTitle(getResources().getString(R.string.dashboard));
-                return true;
-            }
-            if (itemId == R.id.meni_prices) {
-                navigationView.setCheckedItem(R.id.menu_price_list);
-                myBottomNavigationView.setSelectedItemId(R.id.meni_prices);
-                shPMainActivity.set(ACTUAL_FRAGMENT, R.id.meni_prices);
-                actualFragment = PriceListFragment.newInstance(false, -1L);
-                FragmentChange.replace(MainActivity.this, actualFragment, ALPHA);
-                setToolbarTitle(getResources().getString(R.string.price_lists));
-                return true;
-            }
-            if (itemId == R.id.meni_monthly_readings) {
-                navigationView.setCheckedItem(R.id.menu_monthly_reads);
-                myBottomNavigationView.setSelectedItemId(R.id.meni_monthly_readings);
-                shPMainActivity.set(ACTUAL_FRAGMENT, R.id.meni_monthly_readings);
-                actualFragment = MonthlyReadingFragment.newInstance();
-                FragmentChange.replace(MainActivity.this, actualFragment, ALPHA);
-                setToolbarTitle(getResources().getString(R.string.month_reads));
-                return true;
-            }
-            if (itemId == R.id.meni_subscription_points) {
-                navigationView.setCheckedItem(R.id.menu_subscription_points);
-                myBottomNavigationView.setSelectedItemId(R.id.meni_subscription_points);
-                shPMainActivity.set(ACTUAL_FRAGMENT, R.id.meni_subscription_points);
-                actualFragment = SubscriptionPointFragment.newInstance();
-                FragmentChange.replace(MainActivity.this, actualFragment, ALPHA);
-                setToolbarTitle(getResources().getString(R.string.subscription_points));
-                return true;
-            }
-            if (itemId == R.id.meni_invoice) {
-                navigationView.setCheckedItem(R.id.menu_invoices);
-                myBottomNavigationView.setSelectedItemId(R.id.meni_invoice);
-                shPMainActivity.set(ACTUAL_FRAGMENT, -1);
-                actualFragment = InvoiceListFragment.newInstance();
-                FragmentChange.replace(MainActivity.this, actualFragment, ALPHA);
-                setToolbarTitle(getResources().getString(R.string.invoices));
-                return true;
-            }
-            return itemId == R.id.meni_nothing;
-        });
+        myNavigationView.setNavigationItemSelectedListener(item ->
+                selectMainNavigationItem(item.getItemId(), navigationView, false)
+        );
 
         //navigační menu
         navigationView.setNavigationItemSelectedListener(item -> {
-            boolean b = false;
-            long itemId = item.getItemId();
+            boolean handled = false;
+            Fragment newFragment = null;
+            int itemId = item.getItemId();
             if (itemId == R.id.menu_dashboard) {
-                myBottomNavigationView.setSelectedItemId(R.id.meni_dashboard);
-                actualFragment = createDashboardFragment();
-                setToolbarTitle(getResources().getString(R.string.dashboard));
-                selectedItemIndex = 0;
-                b = true;
+                selectMainNavigationItem(R.id.meni_dashboard, navigationView, false);
+                drawerLayout.closeDrawer(GravityCompat.START, true);
+                return true;
             }
             if (itemId == R.id.menu_price_list) {
-                myBottomNavigationView.setSelectedItemId(R.id.meni_prices);
-                actualFragment = PriceListFragment.newInstance(false, -1L);
-                setToolbarTitle(getResources().getString(R.string.price_lists));
-                selectedItemIndex = 1;
-                b = true;
+                selectMainNavigationItem(R.id.meni_prices, navigationView, false);
+                drawerLayout.closeDrawer(GravityCompat.START, true);
+                return true;
+            }
+            if (itemId == R.id.menu_monthly_reads) {
+                selectMainNavigationItem(R.id.meni_monthly_readings, navigationView, false);
+                drawerLayout.closeDrawer(GravityCompat.START, true);
+                return true;
+            }
+            if (itemId == R.id.menu_subscription_points) {
+                selectMainNavigationItem(R.id.meni_subscription_points, navigationView, false);
+                drawerLayout.closeDrawer(GravityCompat.START, true);
+                return true;
+            }
+            if (itemId == R.id.menu_invoices) {
+                selectMainNavigationItem(R.id.meni_invoice, navigationView, false);
+                drawerLayout.closeDrawer(GravityCompat.START, true);
+                return true;
             }
             if (itemId == R.id.menu_compare_price_list) {
                 uncheckedBottomNavigation();
-                actualFragment = PriceListCompareBoxFragment.newInstance();
+                newFragment = PriceListCompareBoxFragment.newInstance();
                 setToolbarTitle(getResources().getString(R.string.compare_price_list));
                 selectedItemIndex = 2;
-                b = true;
-            }
-            if (itemId == R.id.menu_monthly_reads) {
-                myBottomNavigationView.setSelectedItemId(R.id.meni_monthly_readings);
-                actualFragment = MonthlyReadingFragment.newInstance();
-                setToolbarTitle(getResources().getString(R.string.month_reads));
-                selectedItemIndex = 3;
-                b = true;
-            }
-            if (itemId == R.id.menu_subscription_points) {
-                myBottomNavigationView.setSelectedItemId(R.id.meni_subscription_points);
-                actualFragment = SubscriptionPointFragment.newInstance();
-                selectedItemIndex = 4;
-                b = true;
-            }
-            if (itemId == R.id.menu_invoices) {
-                myBottomNavigationView.setSelectedItemId(R.id.meni_invoice);
-                actualFragment = InvoiceListFragment.newInstance();
-                setToolbarTitle(getResources().getString(R.string.invoices));
-                selectedItemIndex = 5;
-                b = true;
-            }
-            if (itemId == R.id.menu_hdo) {
+                handled = true;
+            } else if (itemId == R.id.menu_hdo) {
                 uncheckedBottomNavigation();
-                actualFragment = HdoFragment.newInstance();
+                newFragment = HdoFragment.newInstance();
                 setToolbarTitle(getResources().getString(R.string.hdo_times));
                 selectedItemIndex = 6;
-                b = true;
-            }
-            if (itemId == R.id.menu_backup) {
+                handled = true;
+            } else if (itemId == R.id.menu_backup) {
                 uncheckedBottomNavigation();
-                actualFragment = BackupFragment.newInstance();
+                newFragment = BackupFragment.newInstance();
                 setToolbarTitle(getResources().getString(R.string.backup1));
                 selectedItemIndex = 7;
-                b = true;
-            }
-            if (itemId == R.id.menu_google_drive) {
+                handled = true;
+            } else if (itemId == R.id.menu_google_drive) {
                 uncheckedBottomNavigation();
-                actualFragment = GoogleDriveFragment.newInstance();
+                newFragment = GoogleDriveFragment.newInstance();
                 setToolbarTitle(getResources().getString(R.string.google_drive));
                 selectedItemIndex = 8;
-                b = true;
-            }
-            if (itemId == R.id.menu_graph_month) {
+                handled = true;
+            } else if (itemId == R.id.menu_graph_month) {
                 uncheckedBottomNavigation();
-                actualFragment = GraphMonthFragment.newInstance();
+                newFragment = GraphMonthFragment.newInstance();
                 setToolbarTitle(getResources().getString(R.string.graph_month));
                 selectedItemIndex = 9;
-                b = true;
-            }
-            if (itemId == R.id.menu_graph_color) {
+                handled = true;
+            } else if (itemId == R.id.menu_graph_color) {
                 uncheckedBottomNavigation();
-                actualFragment = GraphColorFragment.newInstance();
+                newFragment = GraphColorFragment.newInstance();
                 setToolbarTitle(getResources().getString(R.string.graph_color));
                 selectedItemIndex = 10;
-                b = true;
-            }
-            if (itemId == R.id.menu_import_price_list) {
+                handled = true;
+            } else if (itemId == R.id.menu_import_price_list) {
                 uncheckedBottomNavigation();
-                actualFragment = ImportPriceListFragment.newInstance();
+                newFragment = ImportPriceListFragment.newInstance();
                 setToolbarTitle(getResources().getString(R.string.import_price_list));
                 selectedItemIndex = 11;
-                b = true;
-            }
-            if (itemId == R.id.menu_export_price_list) {
+                handled = true;
+            } else if (itemId == R.id.menu_export_price_list) {
                 uncheckedBottomNavigation();
-                actualFragment = ExportPriceListFragment.newInstance();
+                newFragment = ExportPriceListFragment.newInstance();
                 setToolbarTitle(getResources().getString(R.string.export_price_list));
                 selectedItemIndex = 12;
-                b = true;
-            }
-            if (itemId == R.id.menu_help) {
+                handled = true;
+            } else if (itemId == R.id.menu_help) {
                 uncheckedBottomNavigation();
-                actualFragment = HelpFragment.newInstance();
+                newFragment = HelpFragment.newInstance();
                 setToolbarTitle(getResources().getString(R.string.help));
                 selectedItemIndex = 13;
-                b = true;
-            }
-            if (itemId == R.id.menu_about_me) {
+                handled = true;
+            } else if (itemId == R.id.menu_about_me) {
                 uncheckedBottomNavigation();
-                actualFragment = AboutMeFragment.newInstance();
+                newFragment = AboutMeFragment.newInstance();
                 setToolbarTitle(getResources().getString(R.string.about_me));
                 selectedItemIndex = 14;
-                b = true;
-            }
-            if (itemId == R.id.menu_rate_app) {
+                handled = true;
+            } else if (itemId == R.id.menu_rate_app) {
                 AppReviewHelper.requestReview(MainActivity.this, true);
-                b = true;
+                handled = true;
             }
-            if (actualFragment != null)
+            if (newFragment != null) {
+                actualFragment = newFragment;
                 FragmentChange.replace(MainActivity.this, actualFragment, ALPHA);
+            }
             drawerLayout.closeDrawer(GravityCompat.START, true);
-            return b;
+            return handled;
         });
         if (handleHdoNotificationIntent(getIntent(), navigationView)) {
             return;
@@ -526,7 +413,7 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
             } else {
                 actualFragment = MonthlyReadingFragment.newInstance();
                 //myBottomNavigationView.setSelectedItemId(shPMainActivity.get(ACTUAL_FRAGMENT, R.id.meni_monthly_readings));
-                myBottomNavigationView.setSelectedItemId(R.id.meni_monthly_readings);
+                syncBottomNavigationSelection(R.id.meni_monthly_readings);
                 myNavigationView.setCheckedItem(myNavigationView.getMenu().getItem(2).setChecked(true));
                 shPMainActivity.set(ACTUAL_FRAGMENT, R.id.meni_monthly_readings);
                 FragmentChange.replace(this, actualFragment, ALPHA);
@@ -1313,6 +1200,7 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
         if (appBarScrollManager != null) {
             appBarScrollManager.updateInsets(statusBarInsetTop, toolbarHeight);
         }
+        updateFloatingNavCardMargins();
     }
 
 
@@ -1341,7 +1229,7 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
             ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) floatingLeftNavCard.getLayoutParams();
             if (lp != null) {
                 int targetLeft = baseMargin + getEffectiveNavBarInsetLeft();
-                int targetTop = (int) (8 * density);
+                int targetTop = getTopBarTotalHeight() + (int) (8 * density);
                 int targetBottom = baseMargin + getEffectiveNavBarInsetBottom();
                 if (lp.leftMargin != targetLeft || lp.topMargin != targetTop || lp.bottomMargin != targetBottom) {
                     lp.leftMargin = targetLeft;
@@ -1389,11 +1277,124 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
 
 
     /**
-     * Odznačí všechny položky bottomNavigationView
-     * Nastaví se aktivní neviditelná položka :)
+     * Synchronizuje vybranou položku ve spodní navigaci bez vyvolání nové výměny fragmentu.
+     *
+     * @param itemId ID položky menu spodní navigace
+     */
+    private void syncBottomNavigationSelection(int itemId) {
+        if (myBottomNavigationView == null) {
+            return;
+        }
+        isSyncingBottomNav = true;
+        try {
+            myBottomNavigationView.setSelectedItemId(itemId);
+        } finally {
+            isSyncingBottomNav = false;
+        }
+    }
+
+
+    /**
+     * Provede jednotné přepnutí jedné z pěti hlavních sekcí aplikace, synchronizuje spodní lištu,
+     * levý navigační panel i postranní menu a vymění fragment právě jednou.
+     *
+     * @param itemId        ID položky z {@code menu_main_bottom} / {@code menu_main_left}
+     * @param drawerNavView Postranní navigační menu (drawer) pro označení aktivní položky
+     * @param fromBottomNav {@code true}, pokud událost přišla přímo ze spodní navigace
+     * @return {@code true}, pokud byla položka zpracována
+     */
+    private boolean selectMainNavigationItem(int itemId, @Nullable NavigationView drawerNavView, boolean fromBottomNav) {
+        uncheckAllMenuItems(myNavigationView.getMenu());
+        selectedItemIndex = -1;
+
+        if (itemId == R.id.meni_dashboard) {
+            if (drawerNavView != null) {
+                drawerNavView.setCheckedItem(R.id.menu_dashboard);
+            }
+            myNavigationView.setCheckedItem(myNavigationView.getMenu().getItem(0).setChecked(true));
+            if (!fromBottomNav) {
+                syncBottomNavigationSelection(R.id.meni_dashboard);
+            }
+            selectedItemIndex = 0;
+            shPMainActivity.set(ACTUAL_FRAGMENT, R.id.meni_dashboard);
+            actualFragment = createDashboardFragment();
+            FragmentChange.replace(MainActivity.this, actualFragment, ALPHA);
+            setToolbarTitle(getResources().getString(R.string.dashboard));
+            return true;
+        }
+        if (itemId == R.id.meni_prices) {
+            if (drawerNavView != null) {
+                drawerNavView.setCheckedItem(R.id.menu_price_list);
+            }
+            myNavigationView.setCheckedItem(myNavigationView.getMenu().getItem(1).setChecked(true));
+            if (!fromBottomNav) {
+                syncBottomNavigationSelection(R.id.meni_prices);
+            }
+            selectedItemIndex = 1;
+            shPMainActivity.set(ACTUAL_FRAGMENT, R.id.meni_prices);
+            actualFragment = PriceListFragment.newInstance(false, -1L);
+            FragmentChange.replace(MainActivity.this, actualFragment, ALPHA);
+            setToolbarTitle(getResources().getString(R.string.price_lists));
+            return true;
+        }
+        if (itemId == R.id.meni_monthly_readings) {
+            if (drawerNavView != null) {
+                drawerNavView.setCheckedItem(R.id.menu_monthly_reads);
+            }
+            myNavigationView.setCheckedItem(myNavigationView.getMenu().getItem(2).setChecked(true));
+            if (!fromBottomNav) {
+                syncBottomNavigationSelection(R.id.meni_monthly_readings);
+            }
+            selectedItemIndex = 2;
+            shPMainActivity.set(ACTUAL_FRAGMENT, R.id.meni_monthly_readings);
+            actualFragment = MonthlyReadingFragment.newInstance();
+            FragmentChange.replace(MainActivity.this, actualFragment, ALPHA);
+            setToolbarTitle(getResources().getString(R.string.month_reads));
+            return true;
+        }
+        if (itemId == R.id.meni_subscription_points) {
+            if (drawerNavView != null) {
+                drawerNavView.setCheckedItem(R.id.menu_subscription_points);
+            }
+            myNavigationView.setCheckedItem(myNavigationView.getMenu().getItem(3).setChecked(true));
+            if (!fromBottomNav) {
+                syncBottomNavigationSelection(R.id.meni_subscription_points);
+            }
+            selectedItemIndex = 3;
+            shPMainActivity.set(ACTUAL_FRAGMENT, R.id.meni_subscription_points);
+            actualFragment = SubscriptionPointFragment.newInstance();
+            FragmentChange.replace(MainActivity.this, actualFragment, ALPHA);
+            setToolbarTitle(getResources().getString(R.string.subscription_points));
+            return true;
+        }
+        if (itemId == R.id.meni_invoice) {
+            if (drawerNavView != null) {
+                drawerNavView.setCheckedItem(R.id.menu_invoices);
+            }
+            myNavigationView.setCheckedItem(myNavigationView.getMenu().getItem(4).setChecked(true));
+            if (!fromBottomNav) {
+                syncBottomNavigationSelection(R.id.meni_invoice);
+            }
+            selectedItemIndex = 4;
+            shPMainActivity.set(ACTUAL_FRAGMENT, -1);
+            actualFragment = InvoiceListFragment.newInstance();
+            FragmentChange.replace(MainActivity.this, actualFragment, ALPHA);
+            setToolbarTitle(getResources().getString(R.string.invoices));
+            return true;
+        }
+        return itemId == R.id.meni_nothing;
+    }
+
+
+    /**
+     * Odznačí všechny položky spodní a levé navigace bez spuštění nové výměny fragmentu.
+     * Nastaví se aktivní neviditelná položka {@code meni_nothing}.
      */
     private void uncheckedBottomNavigation() {
-        myBottomNavigationView.setSelectedItemId(R.id.meni_nothing);
+        syncBottomNavigationSelection(R.id.meni_nothing);
+        if (myNavigationView != null) {
+            uncheckAllMenuItems(myNavigationView.getMenu());
+        }
     }
 
 
@@ -1696,7 +1697,7 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
             navigationView.setCheckedItem(R.id.menu_monthly_reads);
         }
         myNavigationView.setCheckedItem(myNavigationView.getMenu().getItem(2).setChecked(true));
-        myBottomNavigationView.setSelectedItemId(R.id.meni_monthly_readings);
+        syncBottomNavigationSelection(R.id.meni_monthly_readings);
         selectedItemIndex = 2;
         shPMainActivity.set(ACTUAL_FRAGMENT, R.id.meni_monthly_readings);
         actualFragment = MonthlyReadingFragment.newInstance();
@@ -1758,7 +1759,7 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
                     navigationView.setCheckedItem(R.id.menu_dashboard);
                 }
                 myNavigationView.setCheckedItem(myNavigationView.getMenu().getItem(0).setChecked(true));
-                myBottomNavigationView.setSelectedItemId(R.id.meni_dashboard);
+                syncBottomNavigationSelection(R.id.meni_dashboard);
                 selectedItemIndex = 0;
                 shPMainActivity.set(ACTUAL_FRAGMENT, R.id.meni_dashboard);
                 actualFragment = createDashboardFragment();
@@ -1779,8 +1780,9 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
                 if (navigationView != null) {
                     navigationView.setCheckedItem(R.id.menu_invoices);
                 }
-                myBottomNavigationView.setSelectedItemId(R.id.meni_invoice);
-                selectedItemIndex = 5;
+                myNavigationView.setCheckedItem(myNavigationView.getMenu().getItem(4).setChecked(true));
+                syncBottomNavigationSelection(R.id.meni_invoice);
+                selectedItemIndex = 4;
                 shPMainActivity.set(ACTUAL_FRAGMENT, -1);
                 actualFragment = InvoiceListFragment.newInstance();
                 FragmentChange.replace(this, actualFragment, ALPHA);
@@ -1791,7 +1793,7 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
                     navigationView.setCheckedItem(R.id.menu_monthly_reads);
                 }
                 myNavigationView.setCheckedItem(myNavigationView.getMenu().getItem(2).setChecked(true));
-                myBottomNavigationView.setSelectedItemId(R.id.meni_monthly_readings);
+                syncBottomNavigationSelection(R.id.meni_monthly_readings);
                 selectedItemIndex = 2;
                 shPMainActivity.set(ACTUAL_FRAGMENT, R.id.meni_monthly_readings);
                 actualFragment = MonthlyReadingFragment.newInstance();
@@ -1808,7 +1810,7 @@ public class MainActivity extends AppCompatActivity implements MonthlyReadingFra
                     navigationView.setCheckedItem(R.id.menu_monthly_reads);
                 }
                 myNavigationView.setCheckedItem(myNavigationView.getMenu().getItem(2).setChecked(true));
-                myBottomNavigationView.setSelectedItemId(R.id.meni_monthly_readings);
+                syncBottomNavigationSelection(R.id.meni_monthly_readings);
                 selectedItemIndex = 2;
                 shPMainActivity.set(ACTUAL_FRAGMENT, R.id.meni_monthly_readings);
                 actualFragment = MonthlyReadingFragment.newInstance();

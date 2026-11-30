@@ -188,18 +188,23 @@ public class PaymentFragment extends Fragment implements OnPaddingChangeListener
         if (!isAdded()) return;
         if (getActivity() instanceof MainActivity mainAct) {
             float density = getResources().getDisplayMetrics().density;
-            int bottomPaddingPx = mainAct.isNavRail()
-                    ? mainAct.getEffectiveNavBarInsetBottom() + (int) (16 * density)
-                    : mainAct.getEffectiveNavBarInsetBottom() + (int) (112 * density);
+            int bottomPaddingPx = mainAct.getBottomPanelMarginPx() + (int) (8 * density);
 
             if (getView() != null) {
                 getView().setAlpha(1.0f);
                 getView().setPadding(0, 0, 0, 0);
             }
 
+            if (tvTotal != null && tvTotal.getLayoutParams() instanceof ViewGroup.MarginLayoutParams lp) {
+                if (lp.bottomMargin != bottomPaddingPx) {
+                    lp.bottomMargin = bottomPaddingPx;
+                    tvTotal.setLayoutParams(lp);
+                }
+            }
+
             if (rv != null) {
                 rv.setClipToPadding(false);
-                rv.setPadding((int) (5 * density), (int) (4 * density), (int) (5 * density), bottomPaddingPx);
+                rv.setPadding((int) (5 * density), (int) (4 * density), (int) (5 * density), (int) (4 * density));
             }
             UIHelper.updateFabPosition(fab, getActivity());
         }
@@ -243,6 +248,7 @@ public class PaymentFragment extends Fragment implements OnPaddingChangeListener
      */
     private void setRecyclerView() {
         paymentAdapter = new PaymentAdapter(payments, rv, table);
+        rv.setHasFixedSize(true);
         rv.setAdapter(paymentAdapter);
         rv.setLayoutManager(new LinearLayoutManager(getContext()));
         rv.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {

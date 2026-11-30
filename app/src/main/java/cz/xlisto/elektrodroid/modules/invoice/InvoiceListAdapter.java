@@ -7,7 +7,6 @@ import static cz.xlisto.elektrodroid.utils.FragmentChange.Transaction.MOVE;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.transition.TransitionManager;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -41,6 +40,7 @@ import cz.xlisto.elektrodroid.shp.ShPSubscriptionPoint;
 import cz.xlisto.elektrodroid.utils.Calculation;
 import cz.xlisto.elektrodroid.utils.DifferenceDate;
 import cz.xlisto.elektrodroid.utils.FragmentChange;
+import cz.xlisto.elektrodroid.utils.UIHelper;
 
 
 /**
@@ -101,6 +101,7 @@ public class InvoiceListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
         this.context = context;
         this.items = items;
         this.recyclerView = recyclerView;
+        loadTableName();
     }
 
 
@@ -160,9 +161,13 @@ public class InvoiceListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
         final InvoiceListModel invoice = items.get(position);
 
         viewHolder.id = invoice.getIdFak();
-        loadTableName();
         viewHolder.relativeLayout.setOnClickListener(v -> {
-            if (showButtons >= 0) {
+            int currentPosition = viewHolder.getBindingAdapterPosition();
+            if (currentPosition == RecyclerView.NO_POSITION) {
+                return;
+            }
+            UIHelper.beginSnappyTransition(recyclerView);
+            if (showButtons >= 0 && showButtons != currentPosition) {
                 RecyclerView.ViewHolder selectedViewHolder = recyclerView.findViewHolderForAdapterPosition(showButtons);
                 if (selectedViewHolder != null) {
                     selectedViewHolder.itemView.findViewById(R.id.lnButtonsInvoiceList1).setVisibility(View.GONE);
@@ -170,13 +175,12 @@ public class InvoiceListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
                 }
             }
 
-            TransitionManager.beginDelayedTransition(recyclerView);
-            if (showButtons == position)
+            if (showButtons == currentPosition)
                 showButtons = -1;
             else
-                showButtons = position;
+                showButtons = currentPosition;
             shPInvoiceList.set(ShPInvoiceList.SHOW_BUTTONS_INVOICE_LIST, showButtons);
-            showButtons(viewHolder, position);
+            showButtons(viewHolder, currentPosition);
         });
 
         //skrytí popisu čísla faktury
@@ -395,14 +399,17 @@ public class InvoiceListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
 
         DataSubscriptionPointSource dataSubscriptionPointSource = new DataSubscriptionPointSource(context);
         dataSubscriptionPointSource.open();
-        SubscriptionPointModel subscriptionPoint = dataSubscriptionPointSource.loadSubscriptionPoint(idSubscriptionPoint);
-        if (subscriptionPoint != null) {
-            tableFak = subscriptionPoint.getTableFAK();
-            tableNow = subscriptionPoint.getTableTED();
-            tablePay = subscriptionPoint.getTablePLATBY();
-            tableRead = subscriptionPoint.getTableO();
+        try {
+            SubscriptionPointModel subscriptionPoint = dataSubscriptionPointSource.loadSubscriptionPoint(idSubscriptionPoint);
+            if (subscriptionPoint != null) {
+                tableFak = subscriptionPoint.getTableFAK();
+                tableNow = subscriptionPoint.getTableTED();
+                tablePay = subscriptionPoint.getTablePLATBY();
+                tableRead = subscriptionPoint.getTableO();
+            }
+        } finally {
+            dataSubscriptionPointSource.close();
         }
-        dataSubscriptionPointSource.close();
     }
 
 

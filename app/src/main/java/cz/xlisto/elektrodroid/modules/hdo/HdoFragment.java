@@ -4,8 +4,6 @@ package cz.xlisto.elektrodroid.modules.hdo;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
-import android.transition.AutoTransition;
-import android.transition.TransitionManager;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.Menu;
@@ -509,7 +507,7 @@ public class HdoFragment extends Fragment implements OnPaddingChangeListener {
         }
 
         if (hdoAdapter != null && hdoAdapter.isGraphicMode()) {
-            hdoAdapter.updateClockHandPosition();
+            hdoAdapter.updateClockHandPosition(timeDifferent);
         }
     }
 
@@ -723,6 +721,7 @@ public class HdoFragment extends Fragment implements OnPaddingChangeListener {
      */
     private void setupRecyclerViewLayoutManager(boolean isGraphic) {
         if (rvHdo == null) return;
+        rvHdo.setHasFixedSize(true);
 
         while (rvHdo.getItemDecorationCount() > 0) {
             rvHdo.removeItemDecorationAt(0);
@@ -767,7 +766,7 @@ public class HdoFragment extends Fragment implements OnPaddingChangeListener {
      */
     private void applyClockMinimizedState(boolean minimized) {
         if (getView() instanceof ViewGroup) {
-            TransitionManager.beginDelayedTransition((ViewGroup) getView(), new AutoTransition());
+            UIHelper.beginSnappyTransition((ViewGroup) getView());
         }
 
         assert getView() != null;

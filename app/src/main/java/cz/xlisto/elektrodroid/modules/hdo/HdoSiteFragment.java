@@ -595,6 +595,7 @@ public class HdoSiteFragment extends Fragment implements OnPaddingChangeListener
      */
     private void setAdapter(ArrayList<HdoModel> hdoModels) {
         HdoAdapter hdoAdapter = new HdoAdapter(hdoModels, rvHdoSite, false);
+        rvHdoSite.setHasFixedSize(true);
         rvHdoSite.setAdapter(hdoAdapter);
         rvHdoSite.setLayoutManager(new LinearLayoutManager(getActivity()));
     }

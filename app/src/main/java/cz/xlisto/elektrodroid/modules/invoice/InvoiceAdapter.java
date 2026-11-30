@@ -4,7 +4,6 @@ package cz.xlisto.elektrodroid.modules.invoice;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.transition.TransitionManager;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -23,7 +22,9 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import cz.xlisto.elektrodroid.R;
 import cz.xlisto.elektrodroid.databaze.DataInvoiceSource;
@@ -43,6 +44,7 @@ import cz.xlisto.elektrodroid.shp.ShPInvoice;
 import cz.xlisto.elektrodroid.utils.Calculation;
 import cz.xlisto.elektrodroid.utils.DifferenceDate;
 import cz.xlisto.elektrodroid.utils.FragmentChange;
+import cz.xlisto.elektrodroid.utils.UIHelper;
 
 
 /**
@@ -63,9 +65,12 @@ public class InvoiceAdapter extends RecyclerView.Adapter<InvoiceAdapter.MyViewHo
     private final PozeModel.TypePoze typePoze;
     private ColorStateList originalTextViewColors;
     private final boolean showNT = true;
-    private PriceListModel priceList;
     private boolean showCheckBoxSelect = false;
     private final InvoiceViewModel viewModel;
+    /**
+     * Mezipaměť načtených ceníků podle jejich ID, aby se při bindování neotevírala databáze opakovaně.
+     */
+    private final Map<Long, PriceListModel> priceListCache = new HashMap<>();
 
 
     /**
@@ -181,16 +186,14 @@ public class InvoiceAdapter extends RecyclerView.Adapter<InvoiceAdapter.MyViewHo
             invoicePrevious = items.get(position + 1);
         }
 
-        DataPriceListSource dataPriceListSource = new DataPriceListSource(context);
-        dataPriceListSource.open();
-        priceList = dataPriceListSource.readPrice(invoice.getIdPriceList());
-        dataPriceListSource.close();
+        PriceListModel priceList = getCachedPriceList(invoice.getIdPriceList());
 
         hideNt(holder, priceList.getRate().equals(InvoiceAbstract.D01) || priceList.getRate().equals(InvoiceAbstract.D02));
 
         //nastavení regulovaného ceníku
         PriceListRegulBuilder priceListRegulBuilder = new PriceListRegulBuilder(priceList, invoice);
         priceList = priceListRegulBuilder.getRegulPriceList();
+        final PriceListModel boundPriceList = priceList;
 
         checkDate(position, holder, priceListRegulBuilder);
 
@@ -240,6 +243,10 @@ public class InvoiceAdapter extends RecyclerView.Adapter<InvoiceAdapter.MyViewHo
         holder.tvPriceTotalDPH.setText(context.getResources().getString(R.string.total_with_tax, DecimalFormatHelper.df2.format(totalDPH)));
 
         holder.itemInvoice.setOnClickListener(v -> {
+            int currentPosition = holder.getBindingAdapterPosition();
+            if (currentPosition == RecyclerView.NO_POSITION) {
+                return;
+            }
             ShPInvoice shPInvoice = new ShPInvoice(context);
 
             if (showCheckBoxSelect) {
@@ -249,20 +256,20 @@ public class InvoiceAdapter extends RecyclerView.Adapter<InvoiceAdapter.MyViewHo
 
             if (shPInvoice.get(ShPInvoice.AUTO_GENERATE_INVOICE, true) && invoice.getIdInvoice() == -1L) {
                 showButtons = -1;
-                showButtons(holder, invoice, position);
+                showButtons(holder, invoice, currentPosition);
                 return;
             }
 
             int previousPosition = showButtons;
-            if (showButtons == position) {
+            if (showButtons == currentPosition) {
                 showButtons = -1;
             } else {
-                showButtons = position;
+                showButtons = currentPosition;
             }
 
-            TransitionManager.beginDelayedTransition(recyclerView);
+            UIHelper.beginSnappyTransition(recyclerView);
 
-            if (previousPosition >= 0 && previousPosition != position) {
+            if (previousPosition >= 0 && previousPosition != currentPosition) {
                 RecyclerView.ViewHolder previousViewHolder = recyclerView.findViewHolderForAdapterPosition(previousPosition);
                 if (previousViewHolder != null) {
                     previousViewHolder.itemView.findViewById(R.id.lnButtonsInvoiceItem).setVisibility(View.GONE);
@@ -270,7 +277,7 @@ public class InvoiceAdapter extends RecyclerView.Adapter<InvoiceAdapter.MyViewHo
                 }
             }
 
-            showButtons(holder, invoice, position);
+            showButtons(holder, invoice, currentPosition);
         });
 
         holder.itemInvoice.setOnLongClickListener(v -> {
@@ -305,7 +312,7 @@ public class InvoiceAdapter extends RecyclerView.Adapter<InvoiceAdapter.MyViewHo
                 return;
             }
             InvoiceCutDialogFragment invoiceCutDialogFragment = InvoiceCutDialogFragment.newInstance(invoice.getDateFrom(), invoice.getDateTo(),
-                    invoice.getVtStart(), invoice.getVtEnd(), invoice.getNtStart(), invoice.getNtEnd(), showNT, priceList.getId(), invoice.getId(), invoice.getOtherServices(), table);
+                    invoice.getVtStart(), invoice.getVtEnd(), invoice.getNtStart(), invoice.getNtEnd(), showNT, boundPriceList.getId(), invoice.getId(), invoice.getOtherServices(), table);
             invoiceCutDialogFragment.show(((FragmentActivity) context).getSupportFragmentManager(), InvoiceJoinDialogFragment.TAG);
         });
 
@@ -467,11 +474,8 @@ public class InvoiceAdapter extends RecyclerView.Adapter<InvoiceAdapter.MyViewHo
     public void setShowCheckBoxSelect(boolean showCheckBoxSelect) {
         this.showCheckBoxSelect = showCheckBoxSelect;
         recyclerView.post(() -> {
-            TransitionManager.beginDelayedTransition(recyclerView);
-            for (int i = 0; i < getItemCount(); i++) {
-                notifyItemChanged(i, "showCheckBoxSelect");
-            }
-            notifyItemRangeChanged(0, getItemCount());
+            UIHelper.beginSnappyTransition(recyclerView);
+            notifyItemRangeChanged(0, getItemCount(), "showCheckBoxSelect");
         });
 
     }
@@ -690,15 +694,34 @@ public class InvoiceAdapter extends RecyclerView.Adapter<InvoiceAdapter.MyViewHo
 
 
     /**
+     * Načte ceník podle ID s využitím mezipaměti, aby nedocházelo k opakovanému otevírání databáze při bindování.
+     *
+     * @param priceListId ID ceníku
+     * @return Načtený model ceníku
+     */
+    private PriceListModel getCachedPriceList(long priceListId) {
+        if (priceListCache.containsKey(priceListId)) {
+            return priceListCache.get(priceListId);
+        }
+        DataPriceListSource dataPriceListSource = new DataPriceListSource(context);
+        dataPriceListSource.open();
+        try {
+            PriceListModel loaded = dataPriceListSource.readPrice(priceListId);
+            priceListCache.put(priceListId, loaded);
+            return loaded;
+        } finally {
+            dataPriceListSource.close();
+        }
+    }
+
+
+    /**
      * Resetuje zobrazení tlačítek/ v žádné položce nebudou zobrazeny tlačítka
      */
     public void resetButtons() {
         showButtons = -1;
-        TransitionManager.beginDelayedTransition(recyclerView);
-        for (int i = 0; i < getItemCount(); i++) {
-            notifyItemChanged(i, "showButtons");
-        }
-
+        UIHelper.beginSnappyTransition(recyclerView);
+        notifyItemRangeChanged(0, getItemCount(), "showButtons");
     }
 
 

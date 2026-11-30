@@ -209,6 +209,7 @@ public class ImportPriceListFragment extends Fragment implements OnPaddingChange
         importPriceListViewModel.getDocumentFiles().observe(getViewLifecycleOwner(), documentFiles -> {
             if (documentFiles != null) {
                 importExportAdapter = new ImportPriceListAdapter(requireActivity(), documentFiles, recyclerView);
+                recyclerView.setHasFixedSize(true);
                 recyclerView.setAdapter(importExportAdapter);
                 recyclerView.setLayoutManager(new LinearLayoutManager(requireActivity()));
             }

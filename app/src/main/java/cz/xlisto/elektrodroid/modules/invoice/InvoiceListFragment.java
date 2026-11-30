@@ -350,6 +350,7 @@ public class InvoiceListFragment extends Fragment implements OnPaddingChangeList
         updateRecyclerViewPadding();
 
         invoiceAdapter = new InvoiceListAdapter(requireContext(), invoices, rv);
+        rv.setHasFixedSize(true);
         rv.setAdapter(invoiceAdapter);
         rv.setLayoutManager(new LinearLayoutManager(requireContext()));
     }

@@ -6,7 +6,6 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
-import android.transition.TransitionManager;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -38,6 +37,7 @@ import cz.xlisto.elektrodroid.dialogs.YesNoDialogFragment;
 import cz.xlisto.elektrodroid.shp.ShPBackup;
 import cz.xlisto.elektrodroid.shp.ShPGoogleDrive;
 import cz.xlisto.elektrodroid.utils.NetworkUtil;
+import cz.xlisto.elektrodroid.utils.UIHelper;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -323,8 +323,8 @@ public class BackupAdapter extends RecyclerView.Adapter<BackupAdapter.MyViewHold
                 return;
             }
 
-            TransitionManager.beginDelayedTransition(recyclerView);
-            if (showButtons >= 0) {
+            UIHelper.beginSnappyTransition(recyclerView);
+            if (showButtons >= 0 && showButtons != adapterPosition) {
                 RecyclerView.ViewHolder viewHolder = recyclerView.findViewHolderForAdapterPosition(showButtons);
                 if (viewHolder != null)
                     viewHolder.itemView.findViewById(R.id.lnButtonsBackup).setVisibility(View.GONE);

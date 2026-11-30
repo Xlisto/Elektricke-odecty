@@ -3,7 +3,6 @@ package cz.xlisto.elektrodroid.modules.payment;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.transition.TransitionManager;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -25,6 +24,7 @@ import cz.xlisto.elektrodroid.format.DecimalFormatHelper;
 import cz.xlisto.elektrodroid.models.PaymentModel;
 import cz.xlisto.elektrodroid.ownview.ViewHelper;
 import cz.xlisto.elektrodroid.utils.FragmentChange;
+import cz.xlisto.elektrodroid.utils.UIHelper;
 
 
 /**
@@ -95,19 +95,23 @@ public class PaymentAdapter extends RecyclerView.Adapter<PaymentAdapter.MyViewHo
 
 
         holder.rlPaymentOut.setOnClickListener(v1 -> {
-            if (showButtons >= 0) {
+            int currentPosition = holder.getBindingAdapterPosition();
+            if (currentPosition == RecyclerView.NO_POSITION) {
+                return;
+            }
+            UIHelper.beginSnappyTransition(recyclerView);
+            if (showButtons >= 0 && showButtons != currentPosition) {
                 RecyclerView.ViewHolder viewHolder = recyclerView.findViewHolderForAdapterPosition(showButtons);
                 if (viewHolder != null)
                     viewHolder.itemView.findViewById(R.id.lnButtonsPayment).setVisibility(View.GONE);
             }
 
-            TransitionManager.beginDelayedTransition(recyclerView);
-            if (showButtons >= 0 && showButtons == position) {
+            if (showButtons >= 0 && showButtons == currentPosition) {
                 showButtons = -1;
             } else {
-                showButtons = position;
+                showButtons = currentPosition;
             }
-            showButtons(holder, position);
+            showButtons(holder, currentPosition);
         });
 
         holder.btnEdit.setOnClickListener(v -> FragmentChange.replace((FragmentActivity) context, PaymentEditFragment.newInstance(payment.idFak(), payment.id(), table), FragmentChange.Transaction.MOVE, true));

@@ -9,7 +9,7 @@
     android:padding="8dp"
     tools:context="cz.xlisto.elektrodroid.MainActivity">
 
-    <RelativeLayout
+    <FrameLayout
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
@@ -28,7 +28,7 @@
             android:id="@+id/llPriceListContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_alignParentTop="true"
+            android:layout_gravity="top"
             android:background="?android:colorBackground"
             android:orientation="vertical">
 
@@ -140,8 +140,7 @@
             android:id="@+id/btnBack"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_alignParentBottom="true"
-            android:layout_alignParentEnd="true"
+            android:layout_gravity="bottom|end"
             android:visibility="gone"
             android:text="@string/zpet" />
 
@@ -149,8 +148,7 @@
             android:id="@+id/fab"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_alignParentEnd="true"
-            android:layout_alignParentBottom="true"
+            android:layout_gravity="bottom|end"
             android:layout_marginStart="@dimen/fab_margin"
             android:layout_marginTop="@dimen/fab_margin"
             android:layout_marginEnd="@dimen/fab_margin"
@@ -207,7 +205,7 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
         </FrameLayout>
-    </RelativeLayout>
+    </FrameLayout>
 
     <FrameLayout
         android:id="@+id/fl_price_list_right"

@@ -213,7 +213,7 @@ public class DashBoardFragment extends Fragment implements OnPaddingChangeListen
                 rv.setAdapter(invoiceSumAdapter);
         }
 
-
+        rv.setHasFixedSize(true);
         rv.setLayoutManager(new LinearLayoutManager(requireContext()));
         rv.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override

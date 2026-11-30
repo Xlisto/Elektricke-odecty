@@ -1,16 +1,12 @@
 package cz.xlisto.elektrodroid.modules.hdo;
 
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
-import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.DecelerateInterpolator;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
@@ -33,6 +29,7 @@ import cz.xlisto.elektrodroid.services.HdoAlarmScheduler;
 import cz.xlisto.elektrodroid.utils.FragmentChange;
 import cz.xlisto.elektrodroid.utils.NotificationHelper;
 import cz.xlisto.elektrodroid.utils.SubscriptionPoint;
+import cz.xlisto.elektrodroid.utils.UIHelper;
 
 /**
  * Adapter pro seznam HDO časů.
@@ -59,6 +56,10 @@ public class HdoAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private final boolean clickables;
     private boolean isGraphicMode = false;
     private final FragmentActivity fragmentActivity;
+    /**
+     * Mezipaměť časového posunu elektroměru (ms), aby se při bindování a tikání hodin neotevírala databáze opakovaně.
+     */
+    private Long cachedTimeShift = null;
 
 
     /**
@@ -69,7 +70,6 @@ public class HdoAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         LinearLayout lnHdoContent, lnNotifyArea, lnHdoButtons, lnHdoDays;
         CheckBox cbNotifyStart, cbNotifyEnd;
         Button btnEdit, btnDelete;
-        ValueAnimator buttonsAnimator;
 
         public MyViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -169,18 +169,39 @@ public class HdoAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
 
     /**
+     * Vrátí časový posun elektroměru (ms) s využitím mezipaměti adaptéru.
+     */
+    private long getCachedTimeShift(Context context) {
+        if (cachedTimeShift == null) {
+            SubscriptionPointModel sp = SubscriptionPoint.load(context);
+            long timeShift = 0;
+            if (sp != null) {
+                timeShift = HdoAlarmScheduler.findTimeShiftByTable(context, sp.getTableHDO());
+            }
+            cachedTimeShift = timeShift;
+        }
+        return cachedTimeShift;
+    }
+
+
+    /**
      * Aktualizuje pozici hodinové ručičky na grafických cifernících podle aktuálního času elektroměru.
      */
     public void updateClockHandPosition() {
+        if (recyclerView == null) return;
+        updateClockHandPosition(getCachedTimeShift(recyclerView.getContext()));
+    }
+
+
+    /**
+     * Aktualizuje pozici hodinové ručičky na grafických cifernících podle předaného časového posunu elektroměru.
+     *
+     * @param timeShift časový posun elektroměru v milisekundách
+     */
+    public void updateClockHandPosition(long timeShift) {
+        this.cachedTimeShift = timeShift;
         if (!isGraphicMode || recyclerView == null || graphicGroups == null || graphicGroups.isEmpty())
             return;
-
-        Context context = recyclerView.getContext();
-        SubscriptionPointModel sp = SubscriptionPoint.load(context);
-        long timeShift = 0;
-        if (sp != null) {
-            timeShift = HdoAlarmScheduler.findTimeShiftByTable(context, sp.getTableHDO());
-        }
 
         Calendar meterCal = Calendar.getInstance();
         meterCal.setTimeInMillis(System.currentTimeMillis() + timeShift);
@@ -289,11 +310,7 @@ public class HdoAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             gHolder.graphHdoClockView.setModels(group.models());
 
             // Výpočet času elektroměru a určení, zda ručička patří do tohoto ciferníku
-            SubscriptionPointModel sp = SubscriptionPoint.load(gHolder.itemView.getContext());
-            long timeShift = 0;
-            if (sp != null) {
-                timeShift = HdoAlarmScheduler.findTimeShiftByTable(gHolder.itemView.getContext(), sp.getTableHDO());
-            }
+            long timeShift = getCachedTimeShift(gHolder.itemView.getContext());
 
             Calendar meterCal = Calendar.getInstance();
             meterCal.setTimeInMillis(System.currentTimeMillis() + timeShift);
@@ -392,27 +409,33 @@ public class HdoAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
             myHolder.lnHdoContent.setOnClickListener(v1 -> {
                 if (!clickables) return;
-                if (showButtons >= 0 && showButtons == position) {
-                    collapseButtons(myHolder);
+                int currentPosition = myHolder.getBindingAdapterPosition();
+                if (currentPosition == RecyclerView.NO_POSITION) return;
+
+                UIHelper.beginSnappyTransition(recyclerView);
+                if (showButtons >= 0 && showButtons != currentPosition) {
+                    RecyclerView.ViewHolder viewHolder = recyclerView.findViewHolderForAdapterPosition(showButtons);
+                    if (viewHolder instanceof MyViewHolder prevHolder) {
+                        prevHolder.lnHdoButtons.setVisibility(View.GONE);
+                    } else if (viewHolder != null) {
+                        viewHolder.itemView.findViewById(R.id.lnButtonsHdo).setVisibility(View.GONE);
+                    }
+                }
+
+                if (showButtons == currentPosition) {
                     showButtons = -1;
                 } else {
-                    if (showButtons >= 0) {
-                        RecyclerView.ViewHolder viewHolder = recyclerView.findViewHolderForAdapterPosition(showButtons);
-                        if (viewHolder instanceof MyViewHolder prevHolder) {
-                            collapseButtons(prevHolder);
-                        } else if (viewHolder != null) {
-                            viewHolder.itemView.findViewById(R.id.lnButtonsHdo).setVisibility(View.GONE);
-                        }
-                    }
-                    showButtons = position;
-                    expandButtons(myHolder);
+                    showButtons = currentPosition;
                 }
+                bindButtonsState(myHolder, currentPosition);
             });
 
             myHolder.btnEdit.setOnClickListener(v -> {
-                HdoModel hdoModel = items.get(position);
+                int currentPosition = myHolder.getBindingAdapterPosition();
+                if (currentPosition == RecyclerView.NO_POSITION) return;
+                HdoModel hdoModel = items.get(currentPosition);
                 selectedId = hdoModel.getId();
-                selectedPosition = position;
+                selectedPosition = currentPosition;
                 HdoEditFragment hdoEditFragment = HdoEditFragment.newInstance(hdoModel);
                 FragmentActivity activity = findFragmentActivity(v.getContext());
                 if (activity == null) activity = fragmentActivity;
@@ -422,9 +445,11 @@ public class HdoAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             });
 
             myHolder.btnDelete.setOnClickListener(v -> {
-                HdoModel hdoModel = items.get(position);
+                int currentPosition = myHolder.getBindingAdapterPosition();
+                if (currentPosition == RecyclerView.NO_POSITION) return;
+                HdoModel hdoModel = items.get(currentPosition);
                 selectedId = hdoModel.getId();
-                selectedPosition = position;
+                selectedPosition = currentPosition;
                 FragmentActivity activity = findFragmentActivity(v.getContext());
                 if (activity == null) activity = fragmentActivity;
                 if (activity != null) {
@@ -455,183 +480,11 @@ public class HdoAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
 
     private void bindButtonsState(MyViewHolder holder, int position) {
-        cancelButtonsAnimator(holder);
-        ViewGroup.LayoutParams params = holder.lnHdoButtons.getLayoutParams();
         if (showButtons == position) {
-            params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-            holder.lnHdoButtons.setLayoutParams(params);
             holder.lnHdoButtons.setVisibility(View.VISIBLE);
-            holder.lnHdoButtons.setAlpha(1f);
         } else {
-            params.height = 0;
-            holder.lnHdoButtons.setLayoutParams(params);
             holder.lnHdoButtons.setVisibility(View.GONE);
-            holder.lnHdoButtons.setAlpha(0f);
         }
-    }
-
-
-    private void expandButtons(MyViewHolder holder) {
-        cancelButtonsAnimator(holder);
-        final LinearLayout buttons = holder.lnHdoButtons;
-        buttons.setVisibility(View.VISIBLE);
-        buttons.setAlpha(0f);
-
-        ViewGroup.LayoutParams params = buttons.getLayoutParams();
-        int targetHeight = measureViewHeight(buttons, holder.itemView.getWidth());
-        if (targetHeight <= 0) {
-            buttons.setVisibility(View.VISIBLE);
-            buttons.setAlpha(1f);
-            params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-            buttons.setLayoutParams(params);
-            return;
-        }
-
-        params.height = 0;
-        buttons.setLayoutParams(params);
-
-        holder.buttonsAnimator = ValueAnimator.ofInt(0, targetHeight);
-        holder.buttonsAnimator.setDuration(220L);
-        holder.buttonsAnimator.setInterpolator(new DecelerateInterpolator());
-        holder.buttonsAnimator.addUpdateListener(animation -> {
-            params.height = (int) animation.getAnimatedValue();
-            buttons.setLayoutParams(params);
-        });
-        holder.buttonsAnimator.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(Animator animation) {
-                params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-                buttons.setLayoutParams(params);
-                startButtonsFadeIn(holder, buttons);
-            }
-
-            @Override
-            public void onAnimationCancel(Animator animation) {
-                holder.buttonsAnimator = null;
-            }
-        });
-        holder.buttonsAnimator.start();
-    }
-
-
-    private void startButtonsFadeIn(MyViewHolder holder, LinearLayout buttons) {
-        holder.buttonsAnimator = null;
-        holder.buttonsAnimator = ValueAnimator.ofFloat(0f, 1f);
-        holder.buttonsAnimator.setDuration(120L);
-        holder.buttonsAnimator.setInterpolator(new DecelerateInterpolator());
-        holder.buttonsAnimator.addUpdateListener(animation -> buttons.setAlpha((Float) animation.getAnimatedValue()));
-        holder.buttonsAnimator.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(Animator animation) {
-                buttons.setAlpha(1f);
-                holder.buttonsAnimator = null;
-            }
-
-            @Override
-            public void onAnimationCancel(Animator animation) {
-                holder.buttonsAnimator = null;
-            }
-        });
-        holder.buttonsAnimator.start();
-    }
-
-
-    private void collapseButtons(MyViewHolder holder) {
-        cancelButtonsAnimator(holder);
-        final LinearLayout buttons = holder.lnHdoButtons;
-        int currentHeight = buttons.getHeight();
-        if (currentHeight <= 0) {
-            buttons.setVisibility(View.GONE);
-            ViewGroup.LayoutParams params = buttons.getLayoutParams();
-            params.height = 0;
-            buttons.setLayoutParams(params);
-            buttons.setAlpha(0f);
-            return;
-        }
-
-        holder.buttonsAnimator = ValueAnimator.ofFloat(1f, 0f);
-        holder.buttonsAnimator.setDuration(110L);
-        holder.buttonsAnimator.setInterpolator(new DecelerateInterpolator());
-        holder.buttonsAnimator.addUpdateListener(animation -> buttons.setAlpha((Float) animation.getAnimatedValue()));
-        holder.buttonsAnimator.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(Animator animation) {
-                buttons.setAlpha(0f);
-                holder.buttonsAnimator = null;
-                collapseButtonsHeight(holder, buttons);
-            }
-
-            @Override
-            public void onAnimationCancel(Animator animation) {
-                holder.buttonsAnimator = null;
-            }
-        });
-        holder.buttonsAnimator.start();
-    }
-
-
-    private void collapseButtonsHeight(MyViewHolder holder, LinearLayout buttons) {
-        final ViewGroup.LayoutParams params = buttons.getLayoutParams();
-        int currentHeight = buttons.getHeight();
-        if (currentHeight <= 0) {
-            buttons.setVisibility(View.GONE);
-            params.height = 0;
-            buttons.setLayoutParams(params);
-            return;
-        }
-
-        holder.buttonsAnimator = ValueAnimator.ofInt(currentHeight, 0);
-        holder.buttonsAnimator.setDuration(180L);
-        holder.buttonsAnimator.setInterpolator(new DecelerateInterpolator());
-        holder.buttonsAnimator.addUpdateListener(animation -> {
-            params.height = (int) animation.getAnimatedValue();
-            buttons.setLayoutParams(params);
-        });
-        holder.buttonsAnimator.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(Animator animation) {
-                buttons.setVisibility(View.GONE);
-                params.height = 0;
-                buttons.setLayoutParams(params);
-                holder.buttonsAnimator = null;
-            }
-
-            @Override
-            public void onAnimationCancel(Animator animation) {
-                holder.buttonsAnimator = null;
-            }
-        });
-        holder.buttonsAnimator.start();
-    }
-
-
-    private void cancelButtonsAnimator(MyViewHolder holder) {
-        if (holder.buttonsAnimator != null) {
-            holder.buttonsAnimator.cancel();
-            holder.buttonsAnimator = null;
-        }
-    }
-
-
-    private int measureViewHeight(LinearLayout view, int parentWidth) {
-        int width = parentWidth;
-        if (width <= 0) {
-            width = recyclerView.getWidth();
-        }
-        if (width <= 0) {
-            width = recyclerView.getMeasuredWidth();
-        }
-        if (width <= 0) {
-            width = view.getWidth();
-        }
-        if (width <= 0) {
-            return 0;
-        }
-
-        int widthSpec = View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY);
-        int heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
-        view.measure(widthSpec, heightSpec);
-        return view.getMeasuredHeight();
     }
 
 

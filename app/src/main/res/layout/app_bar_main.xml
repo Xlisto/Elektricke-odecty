@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -18,7 +18,7 @@
         android:id="@+id/blurView"
         android:layout_width="match_parent"
         android:layout_height="56dp"
-        android:layout_alignParentTop="true"
+        android:layout_gravity="top"
         android:clickable="false"
         android:focusable="false" />
 
@@ -27,7 +27,7 @@
         android:id="@+id/statusBarScrim"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_alignParentTop="true"
+        android:layout_gravity="top"
         android:alpha="0"
         android:clickable="false"
         android:focusable="false" />
@@ -37,7 +37,7 @@
         android:id="@+id/appBarLayout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_alignParentTop="true"
+        android:layout_gravity="top"
         android:background="@android:color/transparent"
         android:theme="@style/Theme.Odecty.AppBarOverlay"
         app:elevation="0dp">
@@ -58,7 +58,7 @@
         android:id="@+id/bottomScrim"
         android:layout_width="match_parent"
         android:layout_height="120dp"
-        android:layout_alignParentBottom="true"
+        android:layout_gravity="bottom"
         android:background="@drawable/bg_bottom_scrim"
         android:clickable="false"
         android:focusable="false" />
@@ -67,7 +67,7 @@
         android:id="@+id/floatingNavCard"
         android:layout_width="match_parent"
         android:layout_height="80dp"
-        android:layout_alignParentBottom="true"
+        android:layout_gravity="bottom"
         android:layout_marginHorizontal="16dp"
         android:layout_marginBottom="16dp"
         app:cardBackgroundColor="?attr/colorSurfaceContainerTranslucent"
@@ -99,7 +99,7 @@
         android:id="@+id/floatingLeftNavCard"
         android:layout_width="wrap_content"
         android:layout_height="match_parent"
-        android:layout_below="@id/appBarLayout"
+        android:layout_gravity="top|start"
         android:layout_marginStart="16dp"
         android:layout_marginTop="16dp"
         android:layout_marginBottom="16dp"
@@ -125,4 +125,4 @@
 
     </com.google.android.material.card.MaterialCardView>
 
-</RelativeLayout>
+</FrameLayout>

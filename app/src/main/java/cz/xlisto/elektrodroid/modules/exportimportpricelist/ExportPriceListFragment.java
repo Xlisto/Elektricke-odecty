@@ -183,6 +183,7 @@ public class ExportPriceListFragment extends Fragment implements OnPaddingChange
         dataPriceListSource.close();
 
         exportPriceListAdapter = new ExportPriceListAdapter(getContext(), priceListSumModels);
+        recyclerView.setHasFixedSize(true);
         recyclerView.setAdapter(exportPriceListAdapter);
         recyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
         updateRecyclerViewPadding();

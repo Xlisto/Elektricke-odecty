@@ -20,7 +20,6 @@ import android.net.NetworkRequest;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.transition.TransitionManager;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -59,6 +58,7 @@ import cz.xlisto.elektrodroid.utils.FragmentChange;
 import cz.xlisto.elektrodroid.utils.Keyboard;
 import cz.xlisto.elektrodroid.utils.NetworkCallbackImpl;
 import cz.xlisto.elektrodroid.utils.SubscriptionPoint;
+import cz.xlisto.elektrodroid.utils.UIHelper;
 
 import cz.xlisto.elektrodroid.MainActivity;
 import cz.xlisto.elektrodroid.ui.OnPaddingChangeListener;
@@ -369,7 +369,7 @@ public abstract class MonthlyReadingAddEditFragmentAbstract extends Fragment imp
      * Nastaví zaškrtnutí checkboxu "Přidat platbu" a zobrazí/skryje edittext pro zadání data platby
      */
     void setShowAddPayment() {
-        TransitionManager.beginDelayedTransition(rlRoot);
+        UIHelper.beginSnappyTransition(rlRoot);
         if (cbAddPayment.isChecked()) {
             etDatePayment.setVisibility(View.VISIBLE);
             tvContentAddPayment.setVisibility(View.VISIBLE);
@@ -386,7 +386,7 @@ public abstract class MonthlyReadingAddEditFragmentAbstract extends Fragment imp
      * Nastaví zaškrtnutí checkboxu "Zobrazit popis" a zobrazí/skryje labeledity pro zadání poznámky a další doplňkové služby
      */
     void setShowDescription() {
-        TransitionManager.beginDelayedTransition(rlRoot);
+        UIHelper.beginSnappyTransition(rlRoot);
         if (cbShowDescription.isChecked()) {
             labDescription.setVisibility(View.VISIBLE);
             labOtherService.setVisibility(View.VISIBLE);

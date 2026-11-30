@@ -3,7 +3,8 @@ package cz.xlisto.elektrodroid.modules.exportimportpricelist;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.transition.TransitionManager;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -18,8 +19,12 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import cz.xlisto.elektrodroid.R;
 import cz.xlisto.elektrodroid.dialogs.YesNoDialogFragment;
@@ -27,6 +32,7 @@ import cz.xlisto.elektrodroid.dialogs.YesNoDialogRecyclerViewFragment;
 import cz.xlisto.elektrodroid.models.PriceListModel;
 import cz.xlisto.elektrodroid.ownview.ViewHelper;
 import cz.xlisto.elektrodroid.utils.JSONPriceList;
+import cz.xlisto.elektrodroid.utils.UIHelper;
 
 
 /**
@@ -68,6 +74,31 @@ public class ImportPriceListAdapter extends RecyclerView.Adapter<ImportPriceList
     private static int showButtons = -1;
     private int selectedPosition;
     private static DocumentFile selectedFile;
+    /**
+     * Sdílené pracovní vlákno pro asynchronní parsování metadat JSON ceníků mimo hlavní UI vlákno.
+     */
+    private static final ExecutorService METADATA_EXECUTOR = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    /**
+     * Mezipaměť načtených metadat JSON souborů podle jejich URI.
+     */
+    private final Map<String, PriceListSummary> metadataCache = new HashMap<>();
+
+
+    private static final class PriceListSummary {
+
+        final String name;
+        final String typ1;
+        final String typ2;
+
+
+        PriceListSummary(String name, String typ1, String typ2) {
+            this.name = name;
+            this.typ1 = typ1;
+            this.typ2 = typ2;
+        }
+
+    }
 
 
     /**
@@ -186,32 +217,62 @@ public class ImportPriceListAdapter extends RecyclerView.Adapter<ImportPriceList
     @Override
     public void onBindViewHolder(@NonNull MyViewHolder holder, @SuppressLint("RecyclerView") int position) {
         DocumentFile documentFile = documentFiles.get(position);
-        holder.tvName.setText(Objects.requireNonNull(documentFile.getName()).replace(".json", ""));
-        Runnable runnable = () -> {
-            ArrayList<PriceListModel> priceList = (new JSONPriceList().getPriceList(context, documentFile));
-            if (!priceList.isEmpty()) {
-                holder.tvName.setText(priceList.get(0).getSeries());
-                holder.tvTyp.setText(context.getResources().getString(R.string.import_price_list_typ1, priceList.get(0).getCompany(), priceList.get(0).getDistribution()));
-                holder.tvTyp2.setText(context.getResources().getString(R.string.import_price_list_typ2, priceList.size(), ViewHelper.convertLongToDate(priceList.get(0).getValidFrom())));
-            }
-        };
-        runnable.run();
+        String fallbackName = Objects.requireNonNull(documentFile.getName()).replace(".json", "");
+        String uriKey = documentFile.getUri().toString();
+        holder.itemView.setTag(uriKey);
+
+        PriceListSummary cached = metadataCache.get(uriKey);
+        if (cached != null) {
+            holder.tvName.setText(cached.name);
+            holder.tvTyp.setText(cached.typ1);
+            holder.tvTyp2.setText(cached.typ2);
+        } else {
+            holder.tvName.setText(fallbackName);
+            holder.tvTyp.setText("");
+            holder.tvTyp2.setText("");
+            Context appContext = context.getApplicationContext();
+            METADATA_EXECUTOR.execute(() -> {
+                ArrayList<PriceListModel> priceList = new JSONPriceList().getPriceList(appContext, documentFile);
+                PriceListSummary summary;
+                if (!priceList.isEmpty()) {
+                    summary = new PriceListSummary(
+                            priceList.get(0).getSeries(),
+                            appContext.getResources().getString(R.string.import_price_list_typ1, priceList.get(0).getCompany(), priceList.get(0).getDistribution()),
+                            appContext.getResources().getString(R.string.import_price_list_typ2, priceList.size(), ViewHelper.convertLongToDate(priceList.get(0).getValidFrom()))
+                    );
+                } else {
+                    summary = new PriceListSummary(fallbackName, "", "");
+                }
+                mainHandler.post(() -> {
+                    metadataCache.put(uriKey, summary);
+                    if (uriKey.equals(holder.itemView.getTag())) {
+                        holder.tvName.setText(summary.name);
+                        holder.tvTyp.setText(summary.typ1);
+                        holder.tvTyp2.setText(summary.typ2);
+                    }
+                });
+            });
+        }
 
         holder.rl.setOnClickListener(v -> {
-            TransitionManager.beginDelayedTransition(recyclerView);
-            if (showButtons >= 0) {
+            int currentPosition = holder.getBindingAdapterPosition();
+            if (currentPosition == RecyclerView.NO_POSITION) {
+                return;
+            }
+            UIHelper.beginSnappyTransition(recyclerView);
+            if (showButtons >= 0 && showButtons != currentPosition) {
                 RecyclerView.ViewHolder viewHolder = recyclerView.findViewHolderForAdapterPosition(showButtons);
                 if (viewHolder != null)
                     viewHolder.itemView.findViewById(R.id.lnButtonsExportImport).setVisibility(View.GONE);
             }
 
-            if (showButtons == position)
+            if (showButtons == currentPosition)
                 showButtons = -1;
             else
-                showButtons = position;
-            selectedPosition = position;
+                showButtons = currentPosition;
+            selectedPosition = currentPosition;
 
-            showButtons(holder, position);
+            showButtons(holder, currentPosition);
         });
 
         holder.btnRestore.setOnClickListener(v -> {
@@ -222,12 +283,17 @@ public class ImportPriceListAdapter extends RecyclerView.Adapter<ImportPriceList
         });
 
         holder.btnDelete.setOnClickListener(v -> {
+            int currentPosition = holder.getBindingAdapterPosition();
+            if (currentPosition == RecyclerView.NO_POSITION) {
+                return;
+            }
             selectedFile = documentFile;
-            selectedPosition = position;
+            selectedPosition = currentPosition;
             YesNoDialogFragment yesNoDialogFragment = YesNoDialogFragment.newInstance(context.getString(R.string.delete_file_with_pricelist), FLAG_DIALOG_FRAGMENT_EXPORT_IMPORT_DELETE);
             yesNoDialogFragment.show(((FragmentActivity) context).getSupportFragmentManager(), TAG);
         });
 
+        showButtons(holder, position);
     }
 
 

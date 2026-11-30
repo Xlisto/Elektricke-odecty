@@ -530,6 +530,7 @@ public class InvoiceFragment extends Fragment implements OnPaddingChangeListener
      * Nastaví na RecyclerView adaptér, zajistí animaci při vytváření
      */
     public void setRecyclerView() {
+        rv.setHasFixedSize(true);
         rv.setLayoutManager(new LinearLayoutManager(requireActivity()));
         DefaultItemAnimator itemAnimator = new DefaultItemAnimator();
         itemAnimator.setAddDuration(320);

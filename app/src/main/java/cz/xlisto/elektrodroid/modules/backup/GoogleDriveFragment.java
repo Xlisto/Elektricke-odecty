@@ -663,6 +663,7 @@ public class GoogleDriveFragment extends Fragment implements CredentialHelper.Cr
             if (swipeRefreshLayout != null)
                 swipeRefreshLayout.setRefreshing(false);
             backupAdapter = new BackupAdapter(requireActivity(), files, recyclerView, handlerResultRecoveryDatabase, googleDriveService, this, this, this::handleSaveGoogleDriveFileRequest);
+            recyclerView.setHasFixedSize(true);
             recyclerView.setAdapter(backupAdapter);
             updateSelectionActions(0, false);
             recyclerView.setLayoutManager(new LinearLayoutManager(requireActivity()));
