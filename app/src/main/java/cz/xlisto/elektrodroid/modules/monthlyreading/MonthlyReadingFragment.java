@@ -565,8 +565,8 @@ public class MonthlyReadingFragment extends Fragment implements OnPaddingChangeL
                 double[] prices = Calculation.calculatePriceWithoutPozeKwh(priceList, subscriptionPoint);
                 Calendar calendarStart = Calendar.getInstance();
                 calendarStart.setTimeInMillis(previousReading.getDate());
-                if (calendarStart.get(Calendar.YEAR) == 2026) {
-                    prices[3] = priceList.getPoze1() / 1000;
+                if (Calculation.isZeroPozeYearForMonthlyReading(calendarStart.get(Calendar.YEAR))) {
+                    prices[3] = 0.0;
                 }
 
                 double totalPrice = (month * prices[2])

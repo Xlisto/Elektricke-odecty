@@ -304,8 +304,8 @@ public class MonthlyReadingAdapter extends RecyclerView.Adapter<MonthlyReadingAd
                 prices = Calculation.calculatePriceWithoutPozeKwh(priceList, subscriptionPoint);//vt, nt, stPlat, poze
 
                 int year = calendarStart.get(Calendar.YEAR);
-                if (year == 2026)
-                    prices[3] = priceList.getPoze1() / 1000;
+                if (Calculation.isZeroPozeYearForMonthlyReading(year))
+                    prices[3] = 0.0;
 
                 monthPrice = month * prices[2];
                 total = monthPrice + (prices[0] * vtDiff) + (prices[1] * ntDiff) + prices[3] * (vtDiff + ntDiff) + items.get(position).getOtherServices();

@@ -171,6 +171,40 @@ public class Calculation {
 
 
     /**
+     * Určí, zda pro zadaný rok měsíčního odečtu platí výjimka s nulovou hodnotou POZE (roky 2026 a 2027).
+     *
+     * @param year kalendářní rok odečtu
+     * @return {@code true} pro roky 2026 a 2027, jinak {@code false}
+     */
+    public static boolean isZeroPozeYearForMonthlyReading(int year) {
+        return year == 2026 || year == 2027;
+    }
+
+
+    /**
+     * Vrátí jednotkovou hodnotu POZE (v Kč/MWh bez DPH) pro měsíční odečet v daném roce.
+     * <p>
+     * Pravidla:
+     * - Pro roky před {@link PriceListModel#NEW_POZE_YEAR} vrací {@link PriceListModel#getOze()}.
+     * - Pro roky 2026 a 2027 platí výjimka s nulovou hodnotou POZE ({@code 0.0}).
+     * - Pro ostatní roky vrací {@link PriceListModel#getPoze2()} (maximální sazba podle spotřeby, např. 495 Kč/MWh bez DPH).
+     *
+     * @param priceList ceník použitý pro výpočet
+     * @param year      kalendářní rok měsíčního odečtu
+     * @return jednotková cena POZE v Kč/MWh bez DPH
+     */
+    public static double getMonthlyReadingPozePerMwh(PriceListModel priceList, int year) {
+        if (year < NEW_POZE_YEAR) {
+            return priceList.getOze();
+        }
+        if (isZeroPozeYearForMonthlyReading(year)) {
+            return 0.0;
+        }
+        return priceList.getPoze2();
+    }
+
+
+    /**
      * Vypočítá měsíční cenu za hlavní jistič podle parametrů ceníku, počtu fází a hodnoty jističe.
      * <p>
      * Postup:

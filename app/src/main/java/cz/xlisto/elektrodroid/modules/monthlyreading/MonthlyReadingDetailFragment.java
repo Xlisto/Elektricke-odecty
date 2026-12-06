@@ -826,13 +826,7 @@ public class MonthlyReadingDetailFragment extends Fragment implements OnPaddingC
             year = calendarStart.get(Calendar.YEAR);
         }
 
-        double pozeVal = priceList.getPoze2();
-        if (year < PriceListModel.NEW_POZE_YEAR) {
-            pozeVal = priceList.getOze();
-        } else if (year == 2026) {
-            pozeVal = priceList.getPoze1();
-        }
-        return pozeVal;
+        return Calculation.getMonthlyReadingPozePerMwh(priceList, year);
     }
 
 
