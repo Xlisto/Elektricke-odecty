@@ -531,10 +531,10 @@ public class PriceListFilterDialogFragment extends DialogFragment {
 
 
     private void openRangePicker() {
-        long startMillis = parseToUtcMillis(dateStart);
-        long endMillis = parseToUtcMillis(dateEnd);
+        Long startMillis = isDateFilterValid(dateStart) ? parseToUtcMillis(dateStart) : null;
+        Long endMillis = isDateFilterValid(dateEnd) ? parseToUtcMillis(dateEnd) : null;
 
-        Pair<Long, Long> selection = new Pair<>(startMillis, endMillis);
+        Pair<Long, Long> selection = DateRangePickerHelper.createSafeSelection(startMillis, endMillis);
 
         MaterialDatePicker<Pair<Long, Long>> rangePicker = MaterialDatePicker.Builder.dateRangePicker()
                 .setTitleText(R.string.vybrat_rozsah_v_kalendari)

@@ -107,6 +107,12 @@ public class PriceListValidityDialogFragment extends DialogFragment {
      */
     private boolean isUserSelectingPreset = false;
 
+    /**
+     * Formátovač data pro ukládání a předávání v jednotném formátu dd.MM.yyyy.
+     */
+    private static final DateTimeFormatter STORAGE_DATE_FORMATTER =
+            DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMANY);
+
 
     /**
      * Vrátí formátovač data v požadovaném českém formátu d. M. yyyy.
@@ -177,8 +183,12 @@ public class PriceListValidityDialogFragment extends DialogFragment {
     @Override
     public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        outState.putString(DATE_FROM, localDateFrom.format(getDateFormatter()));
-        outState.putString(DATE_TO, localDateTo.format(getDateFormatter()));
+        if (localDateFrom != null) {
+            outState.putString(DATE_FROM, localDateFrom.format(STORAGE_DATE_FORMATTER));
+        }
+        if (localDateTo != null) {
+            outState.putString(DATE_TO, localDateTo.format(STORAGE_DATE_FORMATTER));
+        }
     }
 
 
@@ -367,7 +377,7 @@ public class PriceListValidityDialogFragment extends DialogFragment {
         long startUtc = localDateFrom.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli();
         long endUtc = localDateTo.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli();
 
-        Pair<Long, Long> initialSelection = new Pair<>(startUtc, endUtc);
+        Pair<Long, Long> initialSelection = DateRangePickerHelper.createSafeSelection(startUtc, endUtc);
 
         MaterialDatePicker<Pair<Long, Long>> rangePicker = MaterialDatePicker.Builder.dateRangePicker()
                 .setTitleText(R.string.platnost_ceniku)
@@ -417,11 +427,9 @@ public class PriceListValidityDialogFragment extends DialogFragment {
             return;
         }
 
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.getDefault());
-
         Bundle bundle = new Bundle();
-        bundle.putString(DATE_FROM, localDateFrom.format(formatter));
-        bundle.putString(DATE_TO, localDateTo.format(formatter));
+        bundle.putString(DATE_FROM, localDateFrom.format(STORAGE_DATE_FORMATTER));
+        bundle.putString(DATE_TO, localDateTo.format(STORAGE_DATE_FORMATTER));
         getParentFragmentManager().setFragmentResult(PRICE_LIST_VALIDITY, bundle);
         dismiss();
     }

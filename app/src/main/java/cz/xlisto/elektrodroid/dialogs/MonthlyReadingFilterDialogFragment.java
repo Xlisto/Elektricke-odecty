@@ -356,7 +356,7 @@ public class MonthlyReadingFilterDialogFragment extends DialogFragment {
         long startUtc = start.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli();
         long endUtc = end.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli();
 
-        Pair<Long, Long> initialSelection = new Pair<>(startUtc, endUtc);
+        Pair<Long, Long> initialSelection = DateRangePickerHelper.createSafeSelection(startUtc, endUtc);
 
         MaterialDatePicker<Pair<Long, Long>> rangePicker = MaterialDatePicker.Builder.dateRangePicker()
                 .setTitleText(R.string.obdobi_mesicnich_odectu)
