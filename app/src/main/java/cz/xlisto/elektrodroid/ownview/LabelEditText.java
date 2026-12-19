@@ -255,7 +255,6 @@ public class LabelEditText extends RelativeLayout {
         String label = ta.getString(R.styleable.LabelEditText_label);
         String defaultText = ta.getString(R.styleable.LabelEditText_defaultText);
         String hintText = ta.getString(R.styleable.LabelEditText_hintText);
-        int inputType = ta.getInt(R.styleable.LabelEditText_android_inputType, 0);
         float labelSizeText = ta.getFloat(R.styleable.LabelEditText_labelSizeText, 14); // Výchozí 14sp
         try {
 
@@ -269,7 +268,6 @@ public class LabelEditText extends RelativeLayout {
             if (hintText != null) {
                 setHintText(hintText);
             }
-            editText.setInputType(inputType);
             setLabelSizeText(labelSizeText);
         } finally {
             ta.recycle();
@@ -284,7 +282,7 @@ public class LabelEditText extends RelativeLayout {
      */
     private void setInputType(AttributeSet attributeSet) {
         TypedArray ta = getContext().obtainStyledAttributes(attributeSet, R.styleable.LabelEditText);
-        int inputTypeValue = ta.getInt(R.styleable.LabelEditText_android_inputType, 0);
+        int inputTypeValue = ta.getInt(R.styleable.LabelEditText_android_inputType, InputType.TYPE_CLASS_TEXT);
         editText.setInputType(inputTypeValue);
         ta.recycle();
     }

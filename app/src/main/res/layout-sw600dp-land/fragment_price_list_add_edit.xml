@@ -120,6 +120,7 @@
                             android:id="@+id/ivRada"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:inputType="text"
                             android:minHeight="48dp"
                             app:direction="vertical"
                             app:hintText="@string/produktova_rada"
