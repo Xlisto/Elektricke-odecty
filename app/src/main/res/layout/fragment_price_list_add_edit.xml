@@ -398,9 +398,10 @@
                 android:layout_marginBottom="12dp"
                 app:cardCornerRadius="12dp">
 
-                <RelativeLayout
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:orientation="vertical"
                     android:padding="12dp">
 
                     <TextView
@@ -418,14 +419,12 @@
                         android:id="@+id/swJistic"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_below="@id/tvMesicniPlatDleJistice"
                         android:layout_marginBottom="8dp"
                         android:maxWidth="300dp" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_below="@id/swJistic"
                         android:orientation="vertical">
 
                         <cz.xlisto.elektrodroid.ownview.LabelEditText
@@ -608,7 +607,7 @@
                             app:label="@string/jistic_nad_25_za_A" />
 
                     </LinearLayout>
-                </RelativeLayout>
+                </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
             <!-- Card: Other Regulated Services -->

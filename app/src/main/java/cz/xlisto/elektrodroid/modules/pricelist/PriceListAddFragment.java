@@ -3,7 +3,6 @@ package cz.xlisto.elektrodroid.modules.pricelist;
 
 import android.os.Bundle;
 import android.view.View;
-import android.widget.AdapterView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -66,28 +65,6 @@ public class PriceListAddFragment extends PriceListAddEditAbstract {
             getPreference();
             setRegulPrice();
         }
-        spRate.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                setRegulPrice();
-            }
-
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {
-            }
-        });
-        spDistArea.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                setRegulPrice();
-            }
-
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {
-            }
-        });
         btnBack.setOnClickListener(v -> {
             setPreference();
             Keyboard.hide(requireActivity());
@@ -160,6 +137,8 @@ public class PriceListAddFragment extends PriceListAddEditAbstract {
     private void getPreference() {
         btnFrom.setText(shPAddPriceList.get(ShPAddPriceList.PLATNOST_OD, "01.01." + getYearBtnStart()));
         btnUntil.setText(shPAddPriceList.get(ShPAddPriceList.PLATNOST_DO, "31.12." + getYearBtnStart()));
+        year = getYearBtnStart();
+        hideItemView();
         updateValidityRangeButtonText();
         ivCompany.setDefaultText(shPAddPriceList.get(ShPAddPriceList.DODAVATEL, ""));
         ivProduct.setDefaultText(shPAddPriceList.get(ShPAddPriceList.PRODUKT, ""));

@@ -81,6 +81,7 @@ public class MySpinnerDistributorsAdapter extends ArrayAdapter<String> {
      * - Pokud je {@code hideFirst} nastaveno na {@code true} a pozice je 0, první titulní položka se skryje a její rozměry se sbalí.
      * - Pokud je rok 2021 a vyšší, položka "E.ON" se skryje a sbalí.
      * - Pokud je rok 2020 a nižší, položka "EG.D" se skryje a sbalí.
+     * - Pokud je rok 2027 a vyšší, položka "D 56d" se skryje a sbalí.
      *
      * @param position    Pozice položky v pole {@code objects}
      * @param convertView Znovupoužitelné zobrazení položky
@@ -100,7 +101,8 @@ public class MySpinnerDistributorsAdapter extends ArrayAdapter<String> {
 
         boolean isHidden = (position == 0 && hideFirst)
                 || (year >= 2021 && "E.ON".equals(item))
-                || (year < 2021 && "EG.D".equals(item));
+                || (year < 2021 && "EG.D".equals(item))
+                || !PriceListAddEditAbstract.isRateAvailableForYear(item, year);
 
         if (isHidden) {
             v.setVisibility(View.GONE);

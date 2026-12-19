@@ -98,6 +98,8 @@ public abstract class PriceListAddEditAbstract extends Fragment implements OnPad
     static final String JISTIC = "swJistic";
     static final String FLAG_RESULT_DIALOG_PROVOZ_NESITOVE_INFRASTRUKTURY = "flagResultDialogProvozNesitoveInfrastruktury";
     static final String FLAG_RESULT_DIALOG_PROVOZ_NESITOVE_INFRASTRUKTURY_2025 = "flagResultDialogProvozNesitoveInfrastruktury2025";
+    public static final int YEAR_REGULATED_FORMAT_2027 = 2027;
+    public static final String RATE_D56D = "D 56d";
 
     String[] arrayDistArea;
     String[] arrayRate;
@@ -258,8 +260,10 @@ public abstract class PriceListAddEditAbstract extends Fragment implements OnPad
                         btnUntil.setText(dateTo);
                         updateValidityRangeButtonText();
                         closedDialog = true;
-                        hideItemView();
+                        int previousYear = year;
                         year = getYearBtnStart();
+                        updateSpinnersForYearChange(previousYear, year);
+                        hideItemView();
                         setRegulPrice();
                         evaluateRegulatedPriceAvailability();
                     }
@@ -319,8 +323,15 @@ public abstract class PriceListAddEditAbstract extends Fragment implements OnPad
 
         if (savedInstanceState != null) {
             //Restore the fragment's state here
-            btnFrom.setText(savedInstanceState.getString(BTN_FROM));
-            btnUntil.setText(savedInstanceState.getString(BTN_UNTIL));
+            String savedFrom = savedInstanceState.getString(BTN_FROM);
+            String savedUntil = savedInstanceState.getString(BTN_UNTIL);
+            if (savedFrom != null) {
+                btnFrom.setText(savedFrom);
+            }
+            if (savedUntil != null) {
+                btnUntil.setText(savedUntil);
+            }
+            updateValidityRangeButtonText();
             ivSeries.setDefaultText(savedInstanceState.getString(RADA));
             ivProduct.setDefaultText(savedInstanceState.getString(PRODUKT));
             ivCompany.setDefaultText(savedInstanceState.getString(DODAVATEL));
@@ -361,6 +372,7 @@ public abstract class PriceListAddEditAbstract extends Fragment implements OnPad
         year = getYearBtnStart();
         hideItemView();
         updateNeregulatedPriceVisibility();
+        changeTitleOperatorTrhu();
 
         //nastavení adaptéru, výběr první položky, která reprezentuje nápovědu
         setSazbaAdapter();
@@ -486,20 +498,90 @@ public abstract class PriceListAddEditAbstract extends Fragment implements OnPad
 
 
     /**
-     * Nastaví adaptér pro spinner sazby distribuce.
+     * Určí, zda pro zadaný rok platí jednotný formát jističů do 160 A pro všechny distribuční sazby.
+     *
+     * @param year rok platnosti ceníku
+     * @return {@code true} pro rok 2027 a novější, jinak {@code false}
+     */
+    public static boolean usesExtendedBreakersForAllRates(int year) {
+        return year >= YEAR_REGULATED_FORMAT_2027;
+    }
+
+
+    /**
+     * Ověří, zda představuje zadaný řetězec distribuční sazbu {@code D 56d}.
+     *
+     * @param rate název distribuční sazby
+     * @return {@code true}, pokud jde o sazbu D 56d (bez ohledu na mezery a velikost písmen)
+     */
+    public static boolean isD56dRate(@Nullable String rate) {
+        if (rate == null) {
+            return false;
+        }
+        String normalized = rate.toLowerCase(Locale.ROOT).replace(" ", "");
+        return "d56d".equals(normalized);
+    }
+
+
+    /**
+     * Ověří, zda je daná distribuční sazba dostupná v zadaném roce.
+     * Od roku 2027 byla sazba {@code D 56d} zrušena.
+     *
+     * @param rate název distribuční sazby
+     * @param year rok platnosti ceníku
+     * @return {@code true}, pokud je sazba v daném roce platná, jinak {@code false}
+     */
+    public static boolean isRateAvailableForYear(@Nullable String rate, int year) {
+        return rate != null && !(usesExtendedBreakersForAllRates(year) && isD56dRate(rate));
+    }
+
+
+    /**
+     * Vrátí pole názvů distribučních sazeb platných pro zadaný rok (s titulkem {@code "Sazby"} na indexu 0).
+     * Pro rok >= 2027 vrací 9 sazeb bez zrušené sazby {@code D 56d}, pro starší roky všech 10 sazeb.
+     *
+     * @param year rok platnosti ceníku
+     * @return pole distribučních sazeb pro spinner
+     */
+    public static String[] getRateArrayForYear(int year) {
+        if (usesExtendedBreakersForAllRates(year)) {
+            return new String[]{"Sazby", "D 01d", "D 02d", "D 25d", "D 26d", "D 27d", "D 35d", "D 45d", "D 57d", "D 61d"};
+        } else {
+            return new String[]{"Sazby", "D 01d", "D 02d", "D 25d", "D 26d", "D 27d", "D 35d", "D 45d", RATE_D56D, "D 57d", "D 61d"};
+        }
+    }
+
+
+    /**
+     * Vyhledá index zadané sazby v poli položek spinneru. Pokud sazba v poli neexistuje, vrátí 0 (nápovědu {@code "Sazby"}).
+     *
+     * @param rates pole položek spinneru sazeb
+     * @param rate  hledaný název sazby
+     * @return nalezený index nebo {@code 0}, pokud sazba v poli není
+     */
+    public static int findRateIndex(@NonNull String[] rates, @Nullable String rate) {
+        if (rate == null) {
+            return 0;
+        }
+        for (int i = 0; i < rates.length; i++) {
+            if (rates[i].equals(rate)) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
+
+    /**
+     * Nastaví adaptér pro spinner sazby distribuce podle aktuálního roku platnosti.
      *
      * <p>
      * Provádí bezpečné nastavení dat a adaptéru na hlavním vlákně:
      * - použije {@link android.os.Handler} s {@link android.os.Looper#getMainLooper()} a vykoná úlohu se zpožděním (1050 ms),
      * - před manipulací s UI ověří {@link #isAdded()} aby se zabránilo {@code IllegalStateException} pokud už fragment není připojen,
-     * - načte pole sazeb z resources (`R.array.sazby`), vytvoří nový {@code MySpinnerDistributorsAdapter}
+     * - načte pole sazeb z {@link #getRateArrayForYear(int)}, vytvoří nový {@code MySpinnerDistributorsAdapter}
      * a nastaví ho do `spRate`,
      * - obnoví předchozí výběr pomocí `selectionRate`.
-     * <p>
-     * Poznámky:
-     * - Všechny UI operace probíhají na hlavním vlákně.
-     * - Zpoždění slouží k tomu, aby se adaptér nastavil až po dokončení jiných inicializací UI v onViewCreated.
-     * - Metoda nijak nemění stav fragmentu mimo nastavení adaptéru a neprovádí I/O v pozadí.
      */
     void setSazbaAdapter() {
         // zajistit, že runnable poběží na hlavním vlákně a zkontrolovat, jestli je fragment připojen
@@ -508,7 +590,10 @@ public abstract class PriceListAddEditAbstract extends Fragment implements OnPad
             if (!isAdded())
                 return; // ochrana proti IllegalStateException když fragment už není připojen
 
-            arrayRate = getResources().getStringArray(R.array.sazby);
+            arrayRate = getRateArrayForYear(year);
+            if (selectionRate < 0 || selectionRate >= arrayRate.length) {
+                selectionRate = 0;
+            }
             adapterRate = new MySpinnerDistributorsAdapter(requireContext(), R.layout.spinner_view, arrayRate, year);
             spRate.setAdapter(adapterRate);
             spRate.setSelection(selectionRate, true);
@@ -554,12 +639,64 @@ public abstract class PriceListAddEditAbstract extends Fragment implements OnPad
                 return; // ochrana proti IllegalStateException když fragment už není připojen
 
             arrayDistArea = getDistAreaArrayForYear(year);
+            if (selectionDistArea < 0 || selectionDistArea >= arrayDistArea.length) {
+                selectionDistArea = 0;
+            }
             adapterDistArea = new MySpinnerDistributorsAdapter(requireContext(), R.layout.spinner_view, arrayDistArea, year);
             spDistArea.setAdapter(adapterDistArea);
             spDistArea.setSelection(selectionDistArea, true);
             evaluateRegulatedPriceAvailability();
         };
         handler.postDelayed(r, 1140);
+    }
+
+
+    /**
+     * Aktualizuje spinnery distribučního území a sazeb při změně roku platnosti.
+     * <p>
+     * Při přechodu přes hranici roku 2021 přepne položku E.ON / EG.D.
+     * Při přechodu přes hranici roku 2027 přepne seznam sazeb (9 vs 10 sazeb), zachová vybranou
+     * sazbu podle názvu a pokud byla vybrána zrušená sazba {@code D 56d}, resetuje výběr na nápovědu
+     * {@code "Sazby"} a zobrazí upozorňovací dialog s doporučením shodné sazby {@code D 45d}.
+     *
+     * @param previousYear předchozí rok platnosti
+     * @param newYear      nový rok platnosti
+     */
+    void updateSpinnersForYearChange(int previousYear, int newYear) {
+        if (!isAdded()) {
+            return;
+        }
+
+        boolean distAreaFormatChanged = (previousYear >= 2021) != (newYear >= 2021);
+        if (distAreaFormatChanged && spDistArea != null) {
+            int currentDistPos = spDistArea.getSelectedItemPosition();
+            arrayDistArea = getDistAreaArrayForYear(newYear);
+            selectionDistArea = (currentDistPos >= 0 && currentDistPos < arrayDistArea.length) ? currentDistPos : 0;
+            adapterDistArea = new MySpinnerDistributorsAdapter(requireContext(), R.layout.spinner_view, arrayDistArea, newYear);
+            spDistArea.setAdapter(adapterDistArea);
+            spDistArea.setSelection(selectionDistArea, false);
+        }
+
+        boolean rateFormatChanged = usesExtendedBreakersForAllRates(previousYear) != usesExtendedBreakersForAllRates(newYear);
+        if (rateFormatChanged && spRate != null) {
+            String selectedRate = (spRate.getSelectedItem() != null) ? spRate.getSelectedItem().toString() : null;
+            boolean d56dRemoved = usesExtendedBreakersForAllRates(newYear) && isD56dRate(selectedRate);
+
+            arrayRate = getRateArrayForYear(newYear);
+            selectionRate = d56dRemoved ? 0 : findRateIndex(arrayRate, selectedRate);
+            adapterRate = new MySpinnerDistributorsAdapter(requireContext(), R.layout.spinner_view, arrayRate, newYear);
+            spRate.setAdapter(adapterRate);
+            spRate.setSelection(selectionRate, false);
+            updateNeregulatedPriceVisibility();
+
+            if (d56dRemoved && !requireActivity().isFinishing()) {
+                OwnAlertDialog.showDialog(
+                        requireActivity(),
+                        getString(R.string.alert_title),
+                        getString(R.string.alert_message_d56d_unavailable_2027)
+                );
+            }
+        }
     }
 
 
@@ -629,16 +766,25 @@ public abstract class PriceListAddEditAbstract extends Fragment implements OnPad
 
 
     /**
-     * Zobrazí nebo skryje doplňkové hodnoty jističů u tarifu D57d.
+     * Zobrazí nebo skryje doplňkové hodnoty jističů a související regulované položky podle roku platnosti.
      * <p>
-     * Pokud je přepínač jističů zapnutý, zobrazí více hodnot jističů a skryje některé další.
-     * Pokud je přepínač jističů vypnutý, zobrazí méně hodnot jističů a skryje některé další.
+     * Od roku 2027 mají všechny sazby jističe až do 160 A, proto je přepínač {@code switchBreaker} skryt,
+     * zobrazí se hodnoty {@code J10}–{@code J14} a skryje se {@code J8}.
+     * Pro roky do 2026 je přepínač viditelný a řídí zobrazení doplňkových hodnot jističů (typicky u tarifu D 57d).
      * <p>
      * Také upraví viditelnost některých dalších hodnot na základě roku.
      */
     void hideItemView() {
-        //Zobrazí/skryje doplňkové hodnoty jističů u tarifu D57d
-        if (switchBreaker.isChecked()) {
+        boolean forceExtendedBreakers = usesExtendedBreakersForAllRates(year);
+        if (forceExtendedBreakers) {
+            switchBreaker.setChecked(true);
+            switchBreaker.setVisibility(GONE);
+        } else {
+            switchBreaker.setVisibility(VISIBLE);
+        }
+
+        // Zobrazí/skryje doplňkové hodnoty jističů (do roku 2026 podle přepínače, od roku 2027 vždy pro všechny sazby)
+        if (forceExtendedBreakers || switchBreaker.isChecked()) {
             switchBreaker.setText(R.string.zobrazeno_vice);
             ivJ10.setVisibility(VISIBLE);
             ivJ11.setVisibility(VISIBLE);
@@ -729,8 +875,15 @@ public abstract class PriceListAddEditAbstract extends Fragment implements OnPad
         long validityUntil = ViewHelper.parseCalendarFromString(btnUntil.getText().toString()).getTimeInMillis();
 
         double nt = isNtOptionalForSelectedSazba() ? 0D : ivNt.getDouble();
+        boolean extendedBreakers = usesExtendedBreakersForAllRates(year) || switchBreaker.isChecked();
+        double j8 = extendedBreakers ? 0D : ivJ8.getDouble();
+        double j10 = extendedBreakers ? ivJ10.getDouble() : 0D;
+        double j11 = extendedBreakers ? ivJ11.getDouble() : 0D;
+        double j12 = extendedBreakers ? ivJ12.getDouble() : 0D;
+        double j13 = extendedBreakers ? ivJ13.getDouble() : 0D;
+        double j14 = extendedBreakers ? ivJ14.getDouble() : 0D;
 
-        return new PriceListModel(-1L, ivSeries.getText(), ivProduct.getText(), ivCompany.getText(), ivVt.getDouble(), nt, ivPayment.getDouble(), ivTax.getDouble(), spRate.getSelectedItem().toString(), ivVtRegulated.getDouble(), ivNtRegulated.getDouble(), ivJ0.getDouble(), ivJ1.getDouble(), ivJ2.getDouble(), ivJ3.getDouble(), ivJ4.getDouble(), ivJ5.getDouble(), ivJ6.getDouble(), ivJ7.getDouble(), ivJ8.getDouble(), ivJ9.getDouble(), ivJ10.getDouble(), ivJ11.getDouble(), ivJ12.getDouble(), ivJ13.getDouble(), ivJ14.getDouble(), ivSystemServices.getDouble(), ivMarketOperatorActivity.getDouble(), ivPoze1.getDouble(), ivPoze2.getDouble(), ivOze.getDouble(), ivOte.getDouble(), validityFrom, validityUntil, ivVat.getDouble(), spDistArea.getSelectedItem().toString(), autor, dateCreated, email);
+        return new PriceListModel(-1L, ivSeries.getText(), ivProduct.getText(), ivCompany.getText(), ivVt.getDouble(), nt, ivPayment.getDouble(), ivTax.getDouble(), spRate.getSelectedItem().toString(), ivVtRegulated.getDouble(), ivNtRegulated.getDouble(), ivJ0.getDouble(), ivJ1.getDouble(), ivJ2.getDouble(), ivJ3.getDouble(), ivJ4.getDouble(), ivJ5.getDouble(), ivJ6.getDouble(), ivJ7.getDouble(), j8, ivJ9.getDouble(), j10, j11, j12, j13, j14, ivSystemServices.getDouble(), ivMarketOperatorActivity.getDouble(), ivPoze1.getDouble(), ivPoze2.getDouble(), ivOze.getDouble(), ivOte.getDouble(), validityFrom, validityUntil, ivVat.getDouble(), spDistArea.getSelectedItem().toString(), autor, dateCreated, email);
     }
 
 
@@ -761,6 +914,16 @@ public abstract class PriceListAddEditAbstract extends Fragment implements OnPad
      * zpracování/parsing dat.
      */
     void setRegulPrice() {
+        if (spDistArea == null || spRate == null
+                || spDistArea.getSelectedItem() == null
+                || spRate.getSelectedItem() == null) {
+            return;
+        }
+        String fromText = btnFrom.getText().toString();
+        String untilText = btnUntil.getText().toString();
+        String selectedDistArea = spDistArea.getSelectedItem().toString();
+        String selectedRate = spRate.getSelectedItem().toString();
+
         Context appContext = getContext() != null ? getContext().getApplicationContext() : null;
         ReadRawJSON readRawJSON = new ReadRawJSON(appContext);
         java.util.concurrent.ExecutorService executor = java.util.concurrent.Executors.newSingleThreadExecutor();
@@ -768,17 +931,18 @@ public abstract class PriceListAddEditAbstract extends Fragment implements OnPad
 
         executor.execute(() -> {
             try {
-                Calendar startCal = ViewHelper.parseCalendarFromString(btnFrom.getText().toString());
-                Calendar endCal = ViewHelper.parseCalendarFromString(btnUntil.getText().toString());
+                Calendar startCal = ViewHelper.parseCalendarFromString(fromText);
+                Calendar endCal = ViewHelper.parseCalendarFromString(untilText);
 
                 if (!readRawJSON.isYearAvailable(startCal.get(YEAR))) return;
 
-                PriceListModel priceListModel = readRawJSON.read(startCal, endCal, spDistArea.getSelectedItem().toString(), spRate.getSelectedItem().toString());
+                PriceListModel priceListModel = readRawJSON.read(startCal, endCal, selectedDistArea, selectedRate);
 
                 double[] regulPrice = new double[]{priceListModel.getDistVT(), priceListModel.getDistNT(), priceListModel.getJ0(), priceListModel.getJ1(), priceListModel.getJ2(), priceListModel.getJ3(), priceListModel.getJ4(), priceListModel.getJ5(), priceListModel.getJ6(), priceListModel.getJ7(), priceListModel.getJ8(), priceListModel.getJ9(), priceListModel.getJ10(), priceListModel.getJ11(), priceListModel.getJ12(), priceListModel.getJ13(), priceListModel.getJ14(), priceListModel.getSystemServices(), priceListModel.getActivity(), priceListModel.getPoze1(), priceListModel.getPoze2(), priceListModel.getOze(), priceListModel.getOte(), priceListModel.getTax(), priceListModel.getVat()};
 
                 LabelEditText[] labelEditTexts = new LabelEditText[]{ivVtRegulated, ivNtRegulated, ivJ0, ivJ1, ivJ2, ivJ3, ivJ4, ivJ5, ivJ6, ivJ7, ivJ8, ivJ9, ivJ10, ivJ11, ivJ12, ivJ13, ivJ14, ivSystemServices, ivMarketOperatorActivity, ivPoze1, ivPoze2, ivOze, ivOte, ivTax, ivVat};
 
+                int loadedYear = startCal.get(YEAR);
                 mainHandler.post(() -> {
                     if (!isAdded()) return;
                     for (int i = 0; i < regulPrice.length; i++) {
@@ -788,7 +952,13 @@ public abstract class PriceListAddEditAbstract extends Fragment implements OnPad
                         labelEditTexts[i].setAllowChangeBackgroundColor(true);
                     }
 
-                    switchBreaker.setChecked((priceListModel.getJ10() != 0) || (priceListModel.getJ11() != 0) || (priceListModel.getJ12() != 0) || (priceListModel.getJ13() != 0));
+                    boolean hasExtendedBreakers = usesExtendedBreakersForAllRates(loadedYear)
+                            || (priceListModel.getJ10() != 0)
+                            || (priceListModel.getJ11() != 0)
+                            || (priceListModel.getJ12() != 0)
+                            || (priceListModel.getJ13() != 0)
+                            || (priceListModel.getJ14() != 0);
+                    switchBreaker.setChecked(hasExtendedBreakers);
 
                     hideItemView();
                     changeTitleOperatorTrhu();

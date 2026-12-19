@@ -482,6 +482,7 @@
     <string name="alert_message_nt">Zkontrolujte odečet. Počáteční stav NT je větší než koncový.</string>
     <string name="alert_message_edit_last_record">\nUpravte záznamy poslední faktury nebo měsíčních odečtů.</string>
     <string name="alert_message_select_area">Vyberte sazbu a distribuční území.</string>
+    <string name="alert_message_d56d_unavailable_2027">Od roku 2027 již distribuční sazba D 56d není dostupná. Výběr sazby byl resetován.\n\nJako alternativu lze použít shodnou sazbu D 45d.</string>
     <string name="alert_message_older_date">Konec platnosti ceníku nastává před jeho začátkem.</string>
     <string name="alert_message_provoz_nesitove_infrastruktury">Od 1.7.2024 se mění položka \n\'Činnost operátora trhu\' na \'Provoz nesíťové infrastruktury\' \na cena je navýšena na 9,24 Kč bez DPH.
         \n\nVytvořte jeden ceník s platností od 1.1.2024 do 30.6.2024 a druhý s platností od 1.7.2024 do 31.12.2024.

@@ -148,6 +148,7 @@ public class PriceListEditFragment extends PriceListAddEditAbstract {
         if (isFirstLoad) {
             isFirstLoad = false;
             year = getYearBtnStart();
+            setSazbaAdapter();
             setDistribucniUzemiAdapter();
             setSpinners(priceListModel);
         }
@@ -228,15 +229,14 @@ public class PriceListEditFragment extends PriceListAddEditAbstract {
         ivSystemServices.setDefaultText(df2.format(priceListModel.getSystemServices()));
         ivTax.setDefaultText(df2.format(priceListModel.getTax()));
         ivVat.setDefaultText(df2.format(priceListModel.getVat()));
-        if (priceListModel.getJ10() == 0 && priceListModel.getJ11() == 0
-                && priceListModel.getJ12() == 0 && priceListModel.getJ13() == 0
-                && priceListModel.getJ14() == 0) {
-            switchBreaker.setChecked(false);
-            hideItemView();
-        } else {
-            switchBreaker.setChecked(true);
-            hideItemView();
-        }
+        boolean hasExtendedBreakers = usesExtendedBreakersForAllRates(year)
+                || priceListModel.getJ10() != 0
+                || priceListModel.getJ11() != 0
+                || priceListModel.getJ12() != 0
+                || priceListModel.getJ13() != 0
+                || priceListModel.getJ14() != 0;
+        switchBreaker.setChecked(hasExtendedBreakers);
+        hideItemView();
         changeTitleOperatorTrhu();
         highlightDifferingRegulatedFields(priceListModel);
     }
@@ -260,7 +260,7 @@ public class PriceListEditFragment extends PriceListAddEditAbstract {
 
             int year = priceListModel.getValidityYear();
             String[] distribucniUzemi = PriceListAddEditAbstract.getDistAreaArrayForYear(year);
-            String[] sazby = getResources().getStringArray(R.array.sazby);
+            String[] sazby = PriceListAddEditAbstract.getRateArrayForYear(year);
 
             compare(distribucniUzemi, spDistArea, priceListModel.getDistribution());
             compare(sazby, spRate, priceListModel.getRate());
