@@ -32,13 +32,13 @@ public class PrePdfParser implements PdfPriceListParser {
         if (pdfText == null) return result;
 
         // Název produktu
-        String produkt = "PRE PROUD EKO";
-        Pattern produktPattern = Pattern.compile("(PRE PROUD [^\n]+)", Pattern.CASE_INSENSITIVE);
-        Matcher produktMatcher = produktPattern.matcher(pdfText);
-        if (produktMatcher.find()) {
-            String pGroup = produktMatcher.group(1);
+        String rada = "PRE PROUD EKO";
+        Pattern radaPattern = Pattern.compile("(PRE PROUD [^\n]+)", Pattern.CASE_INSENSITIVE);
+        Matcher radaMatcher = radaPattern.matcher(pdfText);
+        if (radaMatcher.find()) {
+            String pGroup = radaMatcher.group(1);
             if (pGroup != null) {
-                produkt = pGroup.trim();
+                rada = pGroup.trim();
             }
         }
 
@@ -125,7 +125,7 @@ public class PrePdfParser implements PdfPriceListParser {
         for (int i = 0; i < rateDefs.length; i++) {
             String[] def = rateDefs[i];
             String sazba = PdfParserUtils.formatSazba(def[0]);
-            String rada = def[1];
+            String produkt = def[1];
 
             double vt = getVtForRate(sazba, i, rateDefs.length, withoutD56d, vtPrices);
             double nt = getNtForRate(sazba, i, rateDefs.length, withoutD56d, ntPrices);

@@ -84,7 +84,7 @@ public class PdfRateSelectionAdapter extends RecyclerView.Adapter<PdfRateSelecti
 
         String validFrom = ViewHelper.convertLongToDate(item.getValidFrom());
         String validUntil = ViewHelper.convertLongToDate(item.getValidTo());
-        String title = item.getRate() + " - " + item.getSeries() + " (" + validFrom + " – " + validUntil + ")";
+        String title = item.getRate() + " - " + item.getProduct() + " (" + validFrom + " – " + validUntil + ")";
         holder.tvRateName.setText(title);
 
         String info = String.format(Locale.US, "VT: %s Kč | NT: %s Kč | Plat: %s Kč/měs",

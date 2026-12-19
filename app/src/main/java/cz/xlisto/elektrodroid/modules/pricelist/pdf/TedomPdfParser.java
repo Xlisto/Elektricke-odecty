@@ -50,14 +50,14 @@ public class TedomPdfParser implements PdfPriceListParser {
 
         String cleanText = pdfText.replace('\u00a0', ' ').replace('–', '-');
 
-        // Název produktu
-        String produkt = "Jistota na měsíc";
-        Pattern prodPattern1 = Pattern.compile("(Jistota\\s+na\\s+[^\n]+|T-Fix\\s+[^\n]+)", Pattern.CASE_INSENSITIVE);
-        Matcher prodMatcher1 = prodPattern1.matcher(cleanText);
-        if (prodMatcher1.find()) {
-            String g1 = prodMatcher1.group(1);
+        // Název ceníku (produktová řada)
+        String rada = "Jistota na měsíc";
+        Pattern radaPattern1 = Pattern.compile("(Jistota\\s+na\\s+[^\n]+|T-Fix\\s+[^\n]+)", Pattern.CASE_INSENSITIVE);
+        Matcher radaMatcher1 = radaPattern1.matcher(cleanText);
+        if (radaMatcher1.find()) {
+            String g1 = radaMatcher1.group(1);
             if (g1 != null) {
-                produkt = g1.trim();
+                rada = g1.trim();
             }
         }
 
@@ -142,7 +142,7 @@ public class TedomPdfParser implements PdfPriceListParser {
             }
         }
 
-        boolean isMonthlyProduct = produkt.toLowerCase().contains("jistota na měsíc") || produkt.toLowerCase().contains("jistota na mesic");
+        boolean isMonthlyProduct = rada.toLowerCase().contains("jistota na měsíc") || rada.toLowerCase().contains("jistota na mesic");
 
         String[][] allRateDefs = {
                 {"D 01d", "Klasik"},
@@ -264,7 +264,7 @@ public class TedomPdfParser implements PdfPriceListParser {
 
                 for (int i = 0; i < rateDefs.length; i++) {
                     String sazba = PdfParserUtils.formatSazba(rateDefs[i][0]);
-                    String rada = rateDefs[i][1];
+                    String produkt = rateDefs[i][1];
                     double plat = (i < platList.size() && platList.get(i) > 0) ? platList.get(i) : 109.0;
                     double nt = (sazba.contains("01d") || sazba.contains("02d")) ? 0.0 : monthlyVt;
 
@@ -326,7 +326,7 @@ public class TedomPdfParser implements PdfPriceListParser {
 
             for (int i = 0; i < rateDefs.length; i++) {
                 String sazba = PdfParserUtils.formatSazba(rateDefs[i][0]);
-                String rada = rateDefs[i][1];
+                String produkt = rateDefs[i][1];
 
                 double vt = vtList.size() == expectedRateCount ? vtList.get(i) : 0.0;
                 double nt = 0.0;

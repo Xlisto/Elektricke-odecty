@@ -114,7 +114,7 @@ public class PdfImportSelectionFragment extends Fragment implements OnPaddingCha
 
         if (!parsedPriceLists.isEmpty()) {
             PriceListModel first = parsedPriceLists.get(0);
-            tvProduct.setText(first.getProduct());
+            tvProduct.setText(first.getSeries());
             tvSupplier.setText(getString(R.string.pdf_import_supplier_label, first.getCompany()));
             tvArea.setText(getString(R.string.pdf_import_area_label, PdfParserUtils.getFullDistribuceName(first.getDistribution())));
 
@@ -269,7 +269,7 @@ public class PdfImportSelectionFragment extends Fragment implements OnPaddingCha
                     PriceListModel existing = db.readPrice(existingId);
                     if (existing != null) {
                         String diff = buildDiffString(existing, model);
-                        duplicatesDiff.add("Sazba " + model.getRate() + " (" + model.getSeries() + "):\n" + diff);
+                        duplicatesDiff.add("Sazba " + model.getRate() + " (" + model.getProduct() + "):\n" + diff);
                     }
                 }
             }

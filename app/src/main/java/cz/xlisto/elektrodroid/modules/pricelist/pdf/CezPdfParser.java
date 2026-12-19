@@ -36,23 +36,23 @@ public class CezPdfParser implements PdfPriceListParser {
 
         String cleanText = pdfText.replace('\u00a0', ' ').replace('–', '-');
 
-        // Název produktu
-        String produkt = "Elektřina na dobu neurčitou";
-        Pattern produktPattern = Pattern.compile("Ceník elektřiny pro domácnosti\\s*\r?\n\\s*([^\r\n]+)", Pattern.CASE_INSENSITIVE);
-        Matcher produktMatcher = produktPattern.matcher(cleanText);
-        if (produktMatcher.find()) {
-            String pGroup = produktMatcher.group(1);
+        // Název ceníku (produktová řada)
+        String rada = "Elektřina na dobu neurčitou";
+        Pattern radaPattern = Pattern.compile("Ceník elektřiny pro domácnosti\\s*\r?\n\\s*([^\r\n]+)", Pattern.CASE_INSENSITIVE);
+        Matcher radaMatcher = radaPattern.matcher(cleanText);
+        if (radaMatcher.find()) {
+            String pGroup = radaMatcher.group(1);
             if (pGroup != null && !pGroup.trim().isEmpty()) {
-                produkt = pGroup.trim();
+                rada = pGroup.trim();
             }
         }
-        if ("Elektřina na dobu neurčitou".equals(produkt)) {
-            Pattern altProduktPattern = Pattern.compile("(Elektřina\\s+[^\r\n]+)", Pattern.CASE_INSENSITIVE);
-            Matcher altProduktMatcher = altProduktPattern.matcher(cleanText);
-            if (altProduktMatcher.find()) {
-                String pGroup = altProduktMatcher.group(1);
+        if ("Elektřina na dobu neurčitou".equals(rada)) {
+            Pattern altRadaPattern = Pattern.compile("(Elektřina\\s+[^\r\n]+)", Pattern.CASE_INSENSITIVE);
+            Matcher altRadaMatcher = altRadaPattern.matcher(cleanText);
+            if (altRadaMatcher.find()) {
+                String pGroup = altRadaMatcher.group(1);
                 if (pGroup != null && !pGroup.trim().isEmpty()) {
-                    produkt = pGroup.trim();
+                    rada = pGroup.trim();
                 }
             }
         }
@@ -146,7 +146,7 @@ public class CezPdfParser implements PdfPriceListParser {
 
         for (int i = 0; i < rateDefs.length; i++) {
             String sazba = PdfParserUtils.formatSazba(rateDefs[i][0]);
-            String rada = rateDefs[i][1];
+            String produkt = rateDefs[i][1];
 
             double vt = (i < parsedVtList.size() && parsedVtList.get(i) > 0) ? parsedVtList.get(i) : 0.0;
 

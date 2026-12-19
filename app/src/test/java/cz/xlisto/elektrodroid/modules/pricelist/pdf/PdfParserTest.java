@@ -79,6 +79,8 @@ public class PdfParserTest {
 
         PriceListModel d01 = items.get(0);
         assertEquals("D 01d", d01.getRate());
+        assertEquals("Elektřina na dobu neurčitou", d01.getSeries());
+        assertEquals("Standard", d01.getProduct());
         assertEquals("ČEZ Prodej, a.s.", d01.getCompany());
         assertEquals("ČEZ", d01.getDistribution());
         assertEquals(3190.08, d01.getPriceVT(), 0.01);
@@ -108,6 +110,8 @@ public class PdfParserTest {
 
         PriceListModel d01 = items.get(0);
         assertEquals("D 01d", d01.getRate());
+        assertEquals("PRE PROUD EKO 10/2026", d01.getSeries());
+        assertEquals("KLASIK 24", d01.getProduct());
         assertEquals("Pražská energetika, a. s.", d01.getCompany());
         assertEquals("PRE", d01.getDistribution());
 
@@ -130,6 +134,8 @@ public class PdfParserTest {
 
         PriceListModel d01 = items.get(0);
         assertEquals("D 01d", d01.getRate());
+        assertEquals("Komplet elektřina MAX na 3 roky 11/26", d01.getSeries());
+        assertEquals("Klasik", d01.getProduct());
         assertEquals("E.ON Energie, a.s.", d01.getCompany());
         assertEquals("EG.D", d01.getDistribution());
 
@@ -155,6 +161,8 @@ public class PdfParserTest {
 
         PriceListModel d01 = items.get(0);
         assertEquals("D 01d", d01.getRate());
+        assertEquals("FIXNĚ ONLINE PRO ZAČÁTEK na 3 roky", d01.getSeries());
+        assertEquals("Základní ceník", d01.getProduct());
         assertEquals("CENTROPOL ENERGY, a. s.", d01.getCompany());
         assertEquals("ČEZ", d01.getDistribution());
 
@@ -177,6 +185,8 @@ public class PdfParserTest {
 
         PriceListModel d01 = items.get(0);
         assertEquals("D 01d", d01.getRate());
+        assertEquals("Proud - Domácnosti", d01.getSeries());
+        assertEquals("Standard", d01.getProduct());
         assertEquals("MND Energie a.s.", d01.getCompany());
         assertEquals("EG.D", d01.getDistribution());
 
@@ -199,6 +209,8 @@ public class PdfParserTest {
 
         PriceListModel d01 = items.get(0);
         assertEquals("D 01d", d01.getRate());
+        assertEquals("elektřina Optimal 36", d01.getSeries());
+        assertEquals("STANDARD", d01.getProduct());
         assertEquals("innogy Energie, s.r.o.", d01.getCompany());
         assertEquals("EG.D", d01.getDistribution());
 
@@ -404,6 +416,108 @@ public class PdfParserTest {
         double expectedVtWithoutPoze = (4000.0 + 2000.0 + 28.30 + 121.44) / 1000.0;
         assertEquals("Pro rok 2027 musí calculatePriceForPriceListKwh použít poze1 (0) místo poze2 (495)",
                 expectedVtWithoutPoze, prices2027[0], 0.0001);
+    }
+
+
+    @Test
+    public void testSeriesAndProductMappingInEonTedomAndInnogy() {
+        // E.ON: přednost má plný název z řádku "Ceník ..." bez slova "Ceník", ne zkrácený řádek "Produktová řada ..."
+        String eonText = """
+                Elektřina
+                Ceník Komplet elektřina MAX na 3 roky 11/26
+                pro domácnosti
+                Informace o ceníku
+                Produktová řada Komplet elektřina MAX
+                Obchodní cena za elektřinu platná od 4. 11. 2026 a regulované ceny pro rok 2027
+                E.ON Energie, a.s.
+                ČEZ Distribuce, a.s.
+                """;
+        List<PriceListModel> eonItems = new EonPdfParser().parse(eonText);
+        assertEquals(9, eonItems.size());
+        assertEquals("Komplet elektřina MAX na 3 roky 11/26", eonItems.get(0).getSeries());
+        assertEquals("Klasik", eonItems.get(0).getProduct());
+        assertEquals("Komplet elektřina MAX na 3 roky 11/26", eonItems.get(8).getSeries());
+        assertEquals("Víkend", eonItems.get(8).getProduct());
+        assertFalse("Název ceníku E.ON nesmí začínat slovem Ceník",
+                eonItems.get(0).getSeries().toLowerCase().startsWith("ceník"));
+
+        // TEDOM: series = jméno ceníku, product = jméno sazby
+        String tedomText = """
+                TEDOM energie s.r.o.
+                T-Fix 12 od 15.9.2026
+                Ceník elektřiny pro domácnosti platný od 15.9.2026
+                Regulované ceny platné od 1.1.2027
+                Distribuční území ČEZ Distribuce, a.s.
+                """;
+        List<PriceListModel> tedomItems = new TedomPdfParser().parse(tedomText);
+        assertEquals(9, tedomItems.size());
+        assertEquals("T-Fix 12 od 15.9.2026", tedomItems.get(0).getSeries());
+        assertEquals("Klasik", tedomItems.get(0).getProduct());
+
+        // innogy: název ceníku i když je za slovem CENÍK (např. "elektřina Standard3")
+        String innogyStdText = """
+                CENÍK ELEKTŘINY V KATEGORII DOMÁCNOST elektřina Standard3
+                pro zákazníky společnosti innogy Energie, s.r.o., připojeno k distribuční soustavě ČEZ Distribuce, a.s.
+                Ceník je účinný od 1. 12. 2025.
+                """;
+        List<PriceListModel> innogyItems = new InnogyPdfParser().parse(innogyStdText);
+        assertEquals(10, innogyItems.size());
+        assertEquals("elektřina Standard", innogyItems.get(0).getSeries());
+        assertEquals("STANDARD", innogyItems.get(0).getProduct());
+    }
+
+
+    @Test
+    public void testAllRealEonPdfsExtractFullSeriesWithoutCenik() throws Exception {
+        java.io.File eonDir = new java.io.File("src/test/resources/pdf_pricelists/EON");
+        if (!eonDir.exists()) return;
+
+        List<java.io.File> pdfs = new java.util.ArrayList<>();
+        collectPdfFiles(eonDir, pdfs);
+        assertFalse("Ve složce EON musí existovat testovací PDF soubory", pdfs.isEmpty());
+
+        for (java.io.File pdf : pdfs) {
+            try (org.apache.pdfbox.pdmodel.PDDocument doc = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+                org.apache.pdfbox.text.PDFTextStripper stripper = new org.apache.pdfbox.text.PDFTextStripper();
+                stripper.setSortByPosition(true);
+                String text = stripper.getText(doc);
+
+                List<PriceListModel> items = new EonPdfParser().parse(text);
+                assertFalse("Parser E.ON vrátil prázdný seznam pro " + pdf.getName(), items.isEmpty());
+                PriceListModel first = items.get(0);
+                assertFalse("series u " + pdf.getName() + " nesmí být prázdné", first.getSeries().isEmpty());
+                assertFalse("series u " + pdf.getName() + " nesmí začínat slovem Ceník: " + first.getSeries(),
+                        first.getSeries().toLowerCase().startsWith("ceník"));
+                assertEquals("product u D 01d v " + pdf.getName(), "Klasik", first.getProduct());
+
+                // Porovnání s odpovídajícím JSONem (po odstranění případného prefixu "Ceník ")
+                String baseName = pdf.getName().substring(0, pdf.getName().length() - 4);
+                java.io.File parentDir = pdf.getParentFile();
+                java.io.File[] jsons = parentDir == null ? null : parentDir.listFiles((d, name) ->
+                        name.endsWith(".json") && (name.equals(baseName + ".json") || name.startsWith(baseName + "__")));
+                if (jsons != null && jsons.length > 0) {
+                    String content = java.nio.file.Files.readString(jsons[0].toPath(), java.nio.charset.StandardCharsets.UTF_8);
+                    org.json.JSONObject obj = new org.json.JSONObject(content);
+                    if (obj.has("pricelistName")) {
+                        String expected = obj.getString("pricelistName").replaceFirst("(?i)^ceník\\s+", "").trim();
+                        assertEquals("Plný název ceníku u " + pdf.getName(), expected, first.getSeries());
+                    }
+                }
+            }
+        }
+    }
+
+
+    private void collectPdfFiles(java.io.File dir, List<java.io.File> out) {
+        java.io.File[] files = dir.listFiles();
+        if (files == null) return;
+        for (java.io.File f : files) {
+            if (f.isDirectory()) {
+                collectPdfFiles(f, out);
+            } else if (f.getName().toLowerCase().endsWith(".pdf")) {
+                out.add(f);
+            }
+        }
     }
 
 }

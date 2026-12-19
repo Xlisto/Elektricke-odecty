@@ -48,22 +48,23 @@ public class EonPdfParser implements PdfPriceListParser {
 
         String cleanText = pdfText.replace('\u00a0', ' ').replace('–', '-');
 
-        // Název produktu
-        String produkt = "Komplet elektřina MAX";
-        Pattern produktPattern = Pattern.compile("Produktová řada\\s+([^\n]+)", Pattern.CASE_INSENSITIVE);
-        Matcher produktMatcher = produktPattern.matcher(cleanText);
-        if (produktMatcher.find()) {
-            String pGroup = produktMatcher.group(1);
-            if (pGroup != null) {
-                produkt = pGroup.trim();
+        // Název ceníku (produktová řada) – přednostně z hlavičky "Ceník ..." bez slova "Ceník",
+        // fallback na "Produktová řada ..."
+        String rada = "Komplet elektřina MAX";
+        Pattern cenikPattern = Pattern.compile("(?m)^\\s*Ceník\\s+([^\r\n]+)", Pattern.CASE_INSENSITIVE);
+        Matcher cenikMatcher = cenikPattern.matcher(cleanText);
+        if (cenikMatcher.find()) {
+            String pGroup = cenikMatcher.group(1);
+            if (pGroup != null && !pGroup.trim().isEmpty()) {
+                rada = pGroup.trim();
             }
         } else {
-            Pattern altProduktPattern = Pattern.compile("Ceník\\s+([^\n]+)", Pattern.CASE_INSENSITIVE);
-            Matcher altProduktMatcher = altProduktPattern.matcher(cleanText);
-            if (altProduktMatcher.find()) {
-                String pGroup = altProduktMatcher.group(1);
-                if (pGroup != null) {
-                    produkt = pGroup.trim();
+            Pattern produktPattern = Pattern.compile("Produktová řada\\s+([^\r\n]+)", Pattern.CASE_INSENSITIVE);
+            Matcher produktMatcher = produktPattern.matcher(cleanText);
+            if (produktMatcher.find()) {
+                String pGroup = produktMatcher.group(1);
+                if (pGroup != null && !pGroup.trim().isEmpty()) {
+                    rada = pGroup.trim();
                 }
             }
         }
@@ -174,7 +175,7 @@ public class EonPdfParser implements PdfPriceListParser {
 
         for (String[] def : rateDefs) {
             String sazba = PdfParserUtils.formatSazba(def[0]);
-            String rada = def[1];
+            String produkt = def[1];
 
             double vt = getVtForRate(sazba, vtPrices);
             double nt = getNtForRate(sazba, ntPrices);

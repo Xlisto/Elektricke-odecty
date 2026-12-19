@@ -33,14 +33,23 @@ public class InnogyPdfParser implements PdfPriceListParser {
 
         String cleanText = pdfText.replace('\u00a0', ' ').replace('–', '-');
 
-        // Název produktu
-        String produkt = "elektřina Optimal 36";
-        Pattern produktPattern = Pattern.compile("(elektřina\\s+[^\n]+?)\\s*CENÍK", Pattern.CASE_INSENSITIVE);
-        Matcher produktMatcher = produktPattern.matcher(cleanText);
-        if (produktMatcher.find()) {
-            String pGroup = produktMatcher.group(1);
-            if (pGroup != null) {
-                produkt = pGroup.trim();
+        // Název ceníku (produktová řada)
+        String rada = "elektřina Optimal 36";
+        Pattern radaPattern = Pattern.compile("(elektřina\\s+[^\r\n]+?)\\s*CENÍK", Pattern.CASE_INSENSITIVE);
+        Matcher radaMatcher = radaPattern.matcher(cleanText);
+        if (radaMatcher.find()) {
+            String pGroup = radaMatcher.group(1);
+            if (pGroup != null && !pGroup.trim().isEmpty()) {
+                rada = pGroup.trim();
+            }
+        } else {
+            Pattern radaAfterPattern = Pattern.compile("CENÍK\\s+ELEKTŘINY[^\r\n]*?(elektřina\\s+[^\r\n]+)", Pattern.CASE_INSENSITIVE);
+            Matcher radaAfterMatcher = radaAfterPattern.matcher(cleanText);
+            if (radaAfterMatcher.find()) {
+                String pGroup = radaAfterMatcher.group(1);
+                if (pGroup != null && !pGroup.trim().isEmpty()) {
+                    rada = pGroup.trim().replaceAll("(?<=\\p{L})\\d+$", "").trim();
+                }
             }
         }
 
@@ -123,7 +132,7 @@ public class InnogyPdfParser implements PdfPriceListParser {
 
         for (int i = 0; i < rateDefs.length; i++) {
             String sazba = PdfParserUtils.formatSazba(rateDefs[i][0]);
-            String rada = rateDefs[i][1];
+            String produkt = rateDefs[i][1];
 
             double vt = 0.0;
             if (parsedVtList.size() == 1) {

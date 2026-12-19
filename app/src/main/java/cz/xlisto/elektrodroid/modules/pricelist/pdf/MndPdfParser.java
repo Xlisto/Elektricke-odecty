@@ -59,14 +59,14 @@ public class MndPdfParser implements PdfPriceListParser {
 
         String cleanText = pdfText.replace('\u00a0', ' ').replace('–', '-').replace('—', '-');
 
-        // Název produktu
-        String produkt = "Proud - Domácnosti";
-        Pattern produktPattern = Pattern.compile("Produkt\\s+([^\n]+)", Pattern.CASE_INSENSITIVE);
-        Matcher produktMatcher = produktPattern.matcher(cleanText);
-        if (produktMatcher.find()) {
-            String pGroup = produktMatcher.group(1);
+        // Název ceníku (produktová řada)
+        String rada = "Proud - Domácnosti";
+        Pattern radaPattern = Pattern.compile("Produkt\\s+([^\n]+)", Pattern.CASE_INSENSITIVE);
+        Matcher radaMatcher = radaPattern.matcher(cleanText);
+        if (radaMatcher.find()) {
+            String pGroup = radaMatcher.group(1);
             if (pGroup != null) {
-                produkt = pGroup.trim();
+                rada = pGroup.trim();
             }
         }
 
@@ -308,7 +308,7 @@ public class MndPdfParser implements PdfPriceListParser {
 
         for (int i = 0; i < rateDefs.length; i++) {
             String sazba = PdfParserUtils.formatSazba(rateDefs[i][0]);
-            String rada = rateDefs[i][1];
+            String produkt = rateDefs[i][1];
 
             double vt = vtPrices[i];
             double nt = sazba.contains("01d") || sazba.contains("02d") ? 0.0 : ntPrices[i];

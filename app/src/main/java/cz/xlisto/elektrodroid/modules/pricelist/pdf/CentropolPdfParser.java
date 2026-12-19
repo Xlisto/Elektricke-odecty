@@ -33,14 +33,14 @@ public class CentropolPdfParser implements PdfPriceListParser {
 
         String cleanText = pdfText.replace('\u00a0', ' ').replace('–', '-');
 
-        // Název produktu
-        String produkt = "FIXNĚ ONLINE PRO ZAČÁTEK";
-        Pattern produktPattern = Pattern.compile("Produkt(?:/Ceník)?:\\s*([^\n]+)", Pattern.CASE_INSENSITIVE);
-        Matcher produktMatcher = produktPattern.matcher(cleanText);
-        if (produktMatcher.find()) {
-            String pGroup = produktMatcher.group(1);
+        // Název ceníku (produktová řada)
+        String rada = "FIXNĚ ONLINE PRO ZAČÁTEK";
+        Pattern radaPattern = Pattern.compile("Produkt(?:/Ceník)?:\\s*([^\n]+)", Pattern.CASE_INSENSITIVE);
+        Matcher radaMatcher = radaPattern.matcher(cleanText);
+        if (radaMatcher.find()) {
+            String pGroup = radaMatcher.group(1);
             if (pGroup != null) {
-                produkt = pGroup.trim();
+                rada = pGroup.trim();
             }
         }
 
@@ -68,7 +68,7 @@ public class CentropolPdfParser implements PdfPriceListParser {
             }
         }
 
-        boolean isMonthlyProduct = produkt.toLowerCase().contains("měsíčně") || produkt.toLowerCase().contains("mesicne");
+        boolean isMonthlyProduct = rada.toLowerCase().contains("měsíčně") || rada.toLowerCase().contains("mesicne");
 
         boolean is2025Split = PdfParserUtils.is2025BeforeSeptember(platnostOD);
         long platnostDO;
@@ -197,7 +197,7 @@ public class CentropolPdfParser implements PdfPriceListParser {
         System.out.println("DEBUG Centropol cleanText contains 495? " + cleanText.contains("495") + " poze2=" + poze2);
         for (int i = 0; i < rateDefs.length; i++) {
             String sazba = PdfParserUtils.formatSazba(rateDefs[i][0]);
-            String rada = rateDefs[i][1];
+            String produkt = rateDefs[i][1];
 
             double vt = (i < parsedVtList.size() && parsedVtList.get(i) > 0) ? parsedVtList.get(i) : 0.0;
 
