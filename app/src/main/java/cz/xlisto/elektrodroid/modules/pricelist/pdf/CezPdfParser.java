@@ -78,6 +78,19 @@ public class CezPdfParser implements PdfPriceListParser {
             }
         }
 
+        // Pokud ceník uvádí účinnost distribučních/regulovaných cen v novějším kalendářním roce, posune platnost OD.
+        Pattern regOdPattern = Pattern.compile("Účinnost\\s+(?:distribučních|regulovaných)\\s+cen:?\\s*od\\s*(\\d{1,2}\\.\\s*\\d{1,2}\\.\\s*\\d{4})", Pattern.CASE_INSENSITIVE);
+        Matcher regOdMatcher = regOdPattern.matcher(cleanText);
+        if (regOdMatcher.find()) {
+            String dateGroup = regOdMatcher.group(1);
+            if (dateGroup != null) {
+                long regDateMillis = PdfParserUtils.parseDateToMillis(dateGroup);
+                if (regDateMillis > 0 && (platnostOD == 0 || PdfParserUtils.getYearFromMillis(regDateMillis) > PdfParserUtils.getYearFromMillis(platnostOD))) {
+                    platnostOD = regDateMillis;
+                }
+            }
+        }
+
         // Rozpoznání zda jde o 2025 s počátkem před zářím
         boolean is2025Split = PdfParserUtils.is2025BeforeSeptember(platnostOD);
         if (is2025Split) {
@@ -98,8 +111,8 @@ public class CezPdfParser implements PdfPriceListParser {
             }
         }
 
-        // Seznam definovaných sazeb a řad
-        String[][] rateDefs = {
+        // Seznam definovaných sazeb a řad (od roku 2027 bez sazby D 56d)
+        String[][] allRateDefs = {
                 {"D 01d", "Standard"},
                 {"D 02d", "Standard"},
                 {"D 25d", "Akumulace 8"},
@@ -111,6 +124,7 @@ public class CezPdfParser implements PdfPriceListParser {
                 {"D 57d", "Elektrické topení"},
                 {"D 61d", "Víkend"}
         };
+        String[][] rateDefs = PdfParserUtils.filterRatesForDate(allRateDefs, platnostOD);
 
         // Zkusíme najít dynamicky bloky cen z PDF podle číslovaných řádků ČEZ ceníku:
         // Řádek 1 = Obchodní cena: Vysoký tarif (VT)
@@ -139,7 +153,7 @@ public class CezPdfParser implements PdfPriceListParser {
             // D 01d a D 02d nemají nízký tarif
             double nt = 0.0;
             if (!sazba.contains("01d") && !sazba.contains("02d")) {
-                int ntIndex = (parsedNtList.size() == 10) ? i : i - 2;
+                int ntIndex = (parsedNtList.size() == rateDefs.length) ? i : i - 2;
                 if (ntIndex >= 0 && ntIndex < parsedNtList.size() && parsedNtList.get(ntIndex) > 0) {
                     nt = parsedNtList.get(ntIndex);
                 }

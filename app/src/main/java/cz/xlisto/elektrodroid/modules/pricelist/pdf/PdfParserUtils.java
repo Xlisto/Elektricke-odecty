@@ -9,7 +9,9 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument;
 import com.tom_roush.pdfbox.text.PDFTextStripper;
 
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -20,6 +22,11 @@ import cz.xlisto.elektrodroid.models.PriceListModel;
  * Pomocné utility pro čtení a parsování PDF ceníků.
  */
 public class PdfParserUtils {
+
+    /**
+     * Rok, od kterého již distribuční sazba {@code D 56d} není součástí ceníků (9 sazeb místo 10).
+     */
+    public static final int YEAR_WITHOUT_D56D = 2027;
 
     /**
      * Načte a extrahuje textový obsah z PDF souboru pomocí PDFBox.
@@ -278,6 +285,51 @@ public class PdfParserUtils {
                 model.getCreationDate(),
                 model.getEmail()
         );
+    }
+
+
+    /**
+     * Vrátí kalendářní rok pro zadaný čas v milisekundách (při neplatné hodnotě aktuální rok).
+     *
+     * @param millis Datum v milisekundách
+     * @return Kalendářní rok
+     */
+    public static int getYearFromMillis(long millis) {
+        Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(millis > 0 ? millis : System.currentTimeMillis());
+        return cal.get(Calendar.YEAR);
+    }
+
+
+    /**
+     * Určí, zda pro zadané datum platnosti platí redukovaný seznam 9 distribučních sazeb bez {@code D 56d} (od roku 2027).
+     *
+     * @param millis Datum platnosti v milisekundách
+     * @return {@code true} pro rok 2027 a novější, jinak {@code false}
+     */
+    public static boolean isWithoutD56d(long millis) {
+        return getYearFromMillis(millis) >= YEAR_WITHOUT_D56D;
+    }
+
+
+    /**
+     * Odfiltruje ze seznamu definic distribučních sazeb sazbu {@code D 56d}, pokud rok platnosti je 2027 nebo novější.
+     *
+     * @param rateDefs Výchozí tabulka dvojic {@code {sazba, produktová řada}} (10 položek)
+     * @param millis   Datum platnosti ceníku v milisekundách
+     * @return Původní pole pro roky do 2026, nebo pole bez {@code D 56d} (9 položek) od roku 2027
+     */
+    public static String[][] filterRatesForDate(String[][] rateDefs, long millis) {
+        if (!isWithoutD56d(millis)) {
+            return rateDefs;
+        }
+        List<String[]> filtered = new ArrayList<>(rateDefs.length);
+        for (String[] def : rateDefs) {
+            if (def.length > 0 && !formatSazba(def[0]).equals("D 56d")) {
+                filtered.add(def);
+            }
+        }
+        return filtered.toArray(new String[0][]);
     }
 
 }

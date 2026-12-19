@@ -386,7 +386,7 @@ public class InvoiceDetailFragment extends Fragment implements OnPaddingChangeLi
                                 SummaryInvoiceModel.Unit.MWH, SummaryInvoiceModel.Title.POZE));
                     } else {
                         Double tempPoze = priceList.getPoze2();
-                        if (priceList.getValidityYear() == 2026)
+                        if (Calculation.isZeroPozeYear(priceList.getValidityYear()))
                             tempPoze = priceList.getPoze1();
                         summaryInvoices.add(new SummaryInvoiceModel(invoice.getDateFrom(), invoice.getDateTo(),
                                 invoice.getVtNt() / 1000, tempPoze,

@@ -84,7 +84,7 @@ public class InnogyPdfParser implements PdfPriceListParser {
             }
         }
 
-        String[][] rateDefs = {
+        String[][] allRateDefs = {
                 {"D 01d", "STANDARD"},
                 {"D 02d", "STANDARD"},
                 {"D 25d", "AKU 8"},
@@ -96,9 +96,13 @@ public class InnogyPdfParser implements PdfPriceListParser {
                 {"D 57d", "EL. TOPENÍ"},
                 {"D 61d", "VÍKEND"}
         };
+        boolean withoutD56d = PdfParserUtils.isWithoutD56d(platnostOD);
+        String[][] rateDefs = PdfParserUtils.filterRatesForDate(allRateDefs, platnostOD);
 
         int[] rateSeries8 = {0, 0, 1, 1, 2, 3, 4, 5, 6, 7};
         int[] ntSeries7 = {0, 0, 1, 2, 3, 4, 5, 6};
+        int[] rateSeries7_2027 = {0, 0, 1, 1, 2, 3, 4, 5, 6};
+        int[] ntSeries6_2027 = {0, 0, 1, 2, 3, 4, 5};
 
         // Zkusíme najít dynamicky ceny silové elektřiny z PDF
         List<Double> parsedVtList = new ArrayList<>();
@@ -124,7 +128,9 @@ public class InnogyPdfParser implements PdfPriceListParser {
             double vt = 0.0;
             if (parsedVtList.size() == 1) {
                 vt = parsedVtList.get(0);
-            } else if (parsedVtList.size() == 8) {
+            } else if (withoutD56d && parsedVtList.size() == 7) {
+                vt = parsedVtList.get(rateSeries7_2027[i]);
+            } else if (!withoutD56d && parsedVtList.size() == 8) {
                 vt = parsedVtList.get(rateSeries8[i]);
             } else if (i < parsedVtList.size()) {
                 vt = parsedVtList.get(i);
@@ -134,9 +140,13 @@ public class InnogyPdfParser implements PdfPriceListParser {
             if (!sazba.contains("01d") && !sazba.contains("02d")) {
                 if (parsedNtList.size() == 1) {
                     nt = parsedNtList.get(0);
-                } else if (parsedNtList.size() == 7) {
+                } else if (withoutD56d && parsedNtList.size() == 6) {
+                    nt = parsedNtList.get(ntSeries6_2027[i - 2]);
+                } else if (withoutD56d && parsedNtList.size() == 7) {
+                    nt = parsedNtList.get(i - 2);
+                } else if (!withoutD56d && parsedNtList.size() == 7) {
                     nt = parsedNtList.get(ntSeries7[i - 2]);
-                } else if (parsedNtList.size() == 8) {
+                } else if (!withoutD56d && parsedNtList.size() == 8) {
                     nt = parsedNtList.get(i - 2);
                 } else if (i < parsedNtList.size()) {
                     nt = parsedNtList.get(i);
@@ -146,7 +156,9 @@ public class InnogyPdfParser implements PdfPriceListParser {
             double plat = 0.0;
             if (parsedPlatList.size() == 1) {
                 plat = parsedPlatList.get(0);
-            } else if (parsedPlatList.size() == 8) {
+            } else if (withoutD56d && parsedPlatList.size() == 7) {
+                plat = parsedPlatList.get(rateSeries7_2027[i]);
+            } else if (!withoutD56d && parsedPlatList.size() == 8) {
                 plat = parsedPlatList.get(rateSeries8[i]);
             } else if (i < parsedPlatList.size()) {
                 plat = parsedPlatList.get(i);

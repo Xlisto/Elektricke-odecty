@@ -220,13 +220,11 @@ public class InvoiceAdapter extends RecyclerView.Adapter<InvoiceAdapter.MyViewHo
         double otherServices = differentDate * invoice.getOtherServices();
 
         // Kontrola roku počátečního data faktury a případná korekce hodnoty POZE.
-        // Pokud je počáteční rok faktury 2026, vyžaduje to obchodní/legislativní úpravu
-        // (nebo dočasné pravidlo), proto explicitně nastavíme POZE na 0 pro rok 2026.
-        // Tento blok zajišťuje konzistentní výpočet pro dané období.
+        // Pro roky 2026 a 2027 platí státní odpuštění POZE, proto explicitně nastavíme POZE na 0.
         Calendar start = Calendar.getInstance();
         start.setTimeInMillis(invoice.getDateFrom());
         int year = start.get(Calendar.YEAR);
-        if (year == 2026)
+        if (Calculation.isZeroPozeYear(year))
             poze = 0;
 
         holder.vTDif.setText(context.getResources().getString(R.string.consuption, DecimalFormatHelper.df2.format(vtDif)));

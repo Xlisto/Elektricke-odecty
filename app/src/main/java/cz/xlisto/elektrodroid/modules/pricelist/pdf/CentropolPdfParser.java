@@ -137,6 +137,8 @@ public class CentropolPdfParser implements PdfPriceListParser {
         }
 
         // Fallback pro ceníky bez číslovaných řádků (např. d-mini-tarif)
+        int expectedRateCount = PdfParserUtils.isWithoutD56d(platnostOD) ? 9 : 10;
+        int expectedNtCount = expectedRateCount - 2;
         if (parsedVtList.isEmpty()) {
             for (int i = 0; i < lines.length; i++) {
                 String line = lines[i].trim();
@@ -145,11 +147,11 @@ public class CentropolPdfParser implements PdfPriceListParser {
                         String l = lines[k].trim();
                         if (l.contains("(")) {
                             List<Double> rowNums = extractPricesFromLine(l);
-                            if (rowNums.size() == 10 && parsedVtList.isEmpty()) {
+                            if (rowNums.size() == expectedRateCount && parsedVtList.isEmpty()) {
                                 parsedVtList = rowNums;
-                            } else if (rowNums.size() == 8 && parsedNtList.isEmpty()) {
+                            } else if (rowNums.size() == expectedNtCount && parsedNtList.isEmpty()) {
                                 parsedNtList = rowNums;
-                            } else if (rowNums.size() == 10 && parsedPlatList.isEmpty()) {
+                            } else if (rowNums.size() == expectedRateCount && parsedPlatList.isEmpty()) {
                                 parsedPlatList = rowNums;
                             }
                         }
@@ -159,7 +161,7 @@ public class CentropolPdfParser implements PdfPriceListParser {
             }
         }
 
-        String[][] rateDefs = {
+        String[][] allRateDefs = {
                 {"D 01d", "Základní ceník"},
                 {"D 02d", "Základní ceník"},
                 {"D 25d", "AKU 8"},
@@ -171,6 +173,7 @@ public class CentropolPdfParser implements PdfPriceListParser {
                 {"D 57d", "Elektrické topení"},
                 {"D 61d", "Víkend"}
         };
+        String[][] rateDefs = PdfParserUtils.filterRatesForDate(allRateDefs, platnostOD);
 
         long regDateMillis = 0;
         Pattern regOdPattern = Pattern.compile("Ceny\\s+distribuce[^\n]*?účinné\\s+od\\s*(\\d{1,2}\\.\\s*\\d{1,2}\\.\\s*\\d{4})", Pattern.CASE_INSENSITIVE);

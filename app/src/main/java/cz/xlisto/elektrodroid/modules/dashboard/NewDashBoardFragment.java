@@ -1866,7 +1866,7 @@ public class NewDashBoardFragment extends Fragment implements OnPaddingChangeLis
                 if (priceList.getValidityYear() < NEW_POZE_YEAR) {
                     price[3] = ntVtMwh * regulPriceList.getOze();
                 } else {
-                    price[3] = ntVtMwh * (priceList.getValidityYear() == 2026
+                    price[3] = ntVtMwh * (Calculation.isZeroPozeYear(priceList.getValidityYear())
                             ? regulPriceList.getPoze1()
                             : regulPriceList.getPoze2());
                 }

@@ -68,23 +68,43 @@ public class EonPdfParser implements PdfPriceListParser {
             }
         }
 
-        // Datum platnosti od
+        // Datum platnosti od (bere nejnovější datum z obchodní a regulované části ceníku)
         long platnostOD = 0;
-        Pattern odPattern = Pattern.compile("platná\\s+od\\s+(\\d{1,2}\\.\\s*\\d{1,2}\\.\\s*\\d{4})", Pattern.CASE_INSENSITIVE);
+        Pattern odPattern = Pattern.compile("(?:platná|platné|platný|platí|účinná|účinné|účinný|účinností)\\s+od\\s+(\\d{1,2}\\.\\s*\\d{1,2}\\.\\s*\\d{4})", Pattern.CASE_INSENSITIVE);
         Matcher odMatcher = odPattern.matcher(cleanText);
-        if (odMatcher.find()) {
+        while (odMatcher.find()) {
             String dateGroup = odMatcher.group(1);
             if (dateGroup != null) {
-                platnostOD = PdfParserUtils.parseDateToMillis(dateGroup);
+                long m = PdfParserUtils.parseDateToMillis(dateGroup);
+                if (m > platnostOD) {
+                    platnostOD = m;
+                }
             }
         }
         if (platnostOD == 0) {
             Pattern altOdPattern = Pattern.compile("od\\s+(\\d{1,2}\\.\\s*\\d{1,2}\\.\\s*\\d{4})");
             Matcher altOdMatcher = altOdPattern.matcher(cleanText);
-            if (altOdMatcher.find()) {
+            while (altOdMatcher.find()) {
                 String dateGroup = altOdMatcher.group(1);
                 if (dateGroup != null) {
-                    platnostOD = PdfParserUtils.parseDateToMillis(dateGroup);
+                    long m = PdfParserUtils.parseDateToMillis(dateGroup);
+                    if (m > platnostOD) {
+                        platnostOD = m;
+                    }
+                }
+            }
+        }
+
+        // Pokud ceník výslovně uvádí regulované ceny pro novější rok (např. "a regulované ceny pro rok 2027"),
+        // posune platnost OD na 1. 1. daného roku.
+        Pattern regYearPattern = Pattern.compile("regulované\\s+ceny\\s+pro\\s+rok\\s+(\\d{4})", Pattern.CASE_INSENSITIVE);
+        Matcher regYearMatcher = regYearPattern.matcher(cleanText);
+        if (regYearMatcher.find()) {
+            String yearGroup = regYearMatcher.group(1);
+            if (yearGroup != null) {
+                int regYear = Integer.parseInt(yearGroup);
+                if (platnostOD == 0 || regYear > PdfParserUtils.getYearFromMillis(platnostOD)) {
+                    platnostOD = PdfParserUtils.parseDateToMillis("1.1." + regYear);
                 }
             }
         }
@@ -138,7 +158,7 @@ public class EonPdfParser implements PdfPriceListParser {
 
         double defaultPlat = !platPrices.isEmpty() ? platPrices.get(0) : 0.0;
 
-        String[][] rateDefs = {
+        String[][] allRateDefs = {
                 {"D 01d", "Klasik"},
                 {"D 02d", "Klasik"},
                 {"D 25d", "Aku"},
@@ -150,6 +170,7 @@ public class EonPdfParser implements PdfPriceListParser {
                 {"D 57d", "Přímotop"},
                 {"D 61d", "Víkend"}
         };
+        String[][] rateDefs = PdfParserUtils.filterRatesForDate(allRateDefs, platnostOD);
 
         for (String[] def : rateDefs) {
             String sazba = PdfParserUtils.formatSazba(def[0]);

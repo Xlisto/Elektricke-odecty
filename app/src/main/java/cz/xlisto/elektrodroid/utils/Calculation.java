@@ -81,9 +81,9 @@ public class Calculation {
         date.setTimeInMillis(priceList.getValidFrom());
         int year = date.get(Calendar.YEAR);
 
-        // zavedení státní slevy za POZE pro rok 2026 (POZE = 0, dle ceníku)
+        // zavedení státní slevy za POZE pro roky 2026 a 2027 (POZE = 0, dle ceníku)
         double poze;
-        if (year == 2026)
+        if (isZeroPozeYear(year))
             poze = priceList.getPoze1();
         else poze = priceList.getPoze2();
 
@@ -171,13 +171,25 @@ public class Calculation {
 
 
     /**
+     * Určí, zda pro zadaný rok platí přechodné pravidlo nulového / státem hrazeného POZE (roky 2026 a 2027),
+     * kdy se místo sazby dle spotřeby ({@code poze2}) uplatňuje sazba {@code poze1} (typicky 0 Kč).
+     *
+     * @param year kalendářní rok
+     * @return {@code true} pro roky 2026 a 2027, jinak {@code false}
+     */
+    public static boolean isZeroPozeYear(int year) {
+        return year == 2026 || year == 2027;
+    }
+
+
+    /**
      * Určí, zda pro zadaný rok měsíčního odečtu platí výjimka s nulovou hodnotou POZE (roky 2026 a 2027).
      *
      * @param year kalendářní rok odečtu
      * @return {@code true} pro roky 2026 a 2027, jinak {@code false}
      */
     public static boolean isZeroPozeYearForMonthlyReading(int year) {
-        return year == 2026 || year == 2027;
+        return isZeroPozeYear(year);
     }
 
 
@@ -520,9 +532,9 @@ public class Calculation {
                     pozePrice = (vtConsuption + ntConsuption) * priceList.getOze() / 1000;//poze dle spotřeby starší ceník
                 } else {
                     pozePrice = Round.round(vtConsuption + ntConsuption) * priceList.getPoze2() / 1000;//poze dle spotřeby novější ceník
-                    // Pokud je rok platnosti ceníku 2026, použijeme alternativní sazbu POZE1
-                    // (speciální přechodné pravidlo pro rok 2026), proto přepíšeme hodnotu.
-                    if (priceList.getValidityYear() == 2026)
+                    // Pokud je rok platnosti ceníku 2026 nebo 2027, použijeme alternativní sazbu POZE1
+                    // (speciální přechodné pravidlo pro roky 2026 a 2027), proto přepíšeme hodnotu.
+                    if (isZeroPozeYear(priceList.getValidityYear()))
                         pozePrice = Round.round((vtConsuption + ntConsuption) * priceList.getPoze1());
                 }
             } else {

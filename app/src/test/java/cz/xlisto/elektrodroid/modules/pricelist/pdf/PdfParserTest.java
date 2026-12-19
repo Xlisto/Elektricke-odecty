@@ -2,6 +2,8 @@ package cz.xlisto.elektrodroid.modules.pricelist.pdf;
 
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -11,6 +13,7 @@ import java.util.Calendar;
 import java.util.List;
 
 import cz.xlisto.elektrodroid.models.PriceListModel;
+import cz.xlisto.elektrodroid.utils.Calculation;
 
 
 /**
@@ -287,23 +290,120 @@ public class PdfParserTest {
 
 
     @Test
-    public void testFuture2027UnreleasedRegulatedPrices() {
-        String innogy2027Text = "innogy Energie, s.r.o.\nelektřina Standard 270101 CENÍK ELEKTŘINY V KATEGORII DOMÁCNOST\nCeník je platný od 1. 1. 2027.\npřipojeno k distribuční soustavě EG.D, s.r.o.\n";
+    public void testFuture2028UnreleasedRegulatedPrices() {
+        String innogy2028Text = "innogy Energie, s.r.o.\nelektřina Standard 280101 CENÍK ELEKTŘINY V KATEGORII DOMÁCNOST\nCeník je platný od 1. 1. 2028.\npřipojeno k distribuční soustavě EG.D, s.r.o.\n";
         InnogyPdfParser parser = new InnogyPdfParser();
-        assertTrue("Innogy parser by měl detekovat text pro rok 2027", parser.canParse(innogy2027Text));
+        assertTrue("Innogy parser by měl detekovat text pro rok 2028", parser.canParse(innogy2028Text));
 
-        List<PriceListModel> items = PdfParserFactory.parsePdf(null, innogy2027Text);
+        List<PriceListModel> items = PdfParserFactory.parsePdf(null, innogy2028Text);
         assertNotNull(items);
-        assertTrue("Ceník pro rok 2027 by měl obsahovat sazby", !items.isEmpty());
+        assertEquals("Ceník pro rok 2028 by měl obsahovat 9 sazeb bez D 56d", 9, items.size());
+        for (PriceListModel item : items) {
+            assertNotEquals("Sazba D 56d nesmí být od roku 2027 přítomna", "D 56d", item.getRate());
+        }
 
         PriceListModel model = items.get(0);
         Calendar cal = Calendar.getInstance();
         cal.setTimeInMillis(model.getValidFrom());
-        assertEquals(2027, cal.get(Calendar.YEAR));
+        assertEquals(2028, cal.get(Calendar.YEAR));
 
-        // Regulované ceny pro rok 2027 nebyly ERÚ vydány (v raw JSON neexistují)
+        // Regulované ceny pro rok 2028 nebyly ERÚ vydány (v raw JSON neexistují)
         boolean hasRegulatedData = model.getDistVT() > 0 || model.getJ0() > 0;
-        assertTrue("Pro rok 2027 bez vydaných regulovaných cen ERÚ nesmí být v modelu regulovaná data", !hasRegulatedData);
+        assertFalse("Pro rok 2028 bez vydaných regulovaných cen ERÚ nesmí být v modelu regulovaná data", hasRegulatedData);
+    }
+
+
+    @Test
+    public void testPrePrepared2027ParsersWithoutD56d() {
+        // 1. ČEZ Prodej 2027 (9 sloupců VT/plat, 7 sloupců NT)
+        String cez2027 = """
+                Ceník elektřiny pro domácnosti
+                Elektřina FIX 2027
+                www.cez.cz
+                Účinnost obchodních cen: od 15. 11. 2026
+                Účinnost distribučních cen: od 1. 1. 2027
+                Distribuční území: ČEZ Distribuce, a.s.
+                1 Vysoký tarif Kč/MWh (3 100,00) (3 100,00) (3 200,00) (3 200,00) (3 250,00) (3 300,00) (3 350,00) (3 400,00) (3 150,00)
+                2 Nízký tarif Kč/MWh – – (2 900,00) (2 900,00) (2 950,00) (3 000,00) (3 050,00) (3 100,00) (3 150,00)
+                3 Stálá platba Kč/měsíc (130,00) (130,00) (130,00) (130,00) (130,00) (130,00) (130,00) (130,00) (130,00)
+                """;
+        List<PriceListModel> cezItems = PdfParserFactory.parsePdf(null, cez2027);
+        assertEquals(9, cezItems.size());
+        assertEquals("D 57d", cezItems.get(7).getRate());
+        assertEquals(3400.0, cezItems.get(7).getPriceVT(), 0.01);
+        assertEquals(3100.0, cezItems.get(7).getPriceNT(), 0.01);
+        assertEquals("D 61d", cezItems.get(8).getRate());
+        assertEquals(3150.0, cezItems.get(8).getPriceVT(), 0.01);
+        assertEquals(3150.0, cezItems.get(8).getPriceNT(), 0.01);
+        assertTrue("ČEZ 2027 musí načíst rozšířené jističe z raw JSON i pro D 01d", cezItems.get(0).getJ10() > 0);
+        assertEquals(0.0, cezItems.get(0).getJ8(), 0.001);
+
+        // 2. innogy 2027 (7 skupin VT, 6 skupin NT)
+        String innogy2027 = """
+                innogy Energie, s.r.o.
+                elektřina Optimal 2027 CENÍK ELEKTŘINY V KATEGORII DOMÁCNOST
+                Ceník je platný od 1. 1. 2027.
+                připojeno k distribuční soustavě EG.D, s.r.o.
+                Cena za silovou elektřinu ve vysokém tarifu 3 100,00 3 200,00 3 250,00 3 300,00 3 350,00 3 400,00 3 450,00
+                Cena za silovou elektřinu v nízkém tarifu 2 800,00 2 850,00 2 900,00 2 950,00 3 000,00 3 050,00
+                Stálý měsíční plat 125,00
+                """;
+        List<PriceListModel> innogyItems = PdfParserFactory.parsePdf(null, innogy2027);
+        assertEquals(9, innogyItems.size());
+        assertEquals("D 57d", innogyItems.get(7).getRate());
+        assertEquals(3400.0, innogyItems.get(7).getPriceVT(), 0.01);
+        assertEquals(3000.0, innogyItems.get(7).getPriceNT(), 0.01);
+        assertEquals("D 61d", innogyItems.get(8).getRate());
+        assertEquals(3450.0, innogyItems.get(8).getPriceVT(), 0.01);
+        assertEquals(3050.0, innogyItems.get(8).getPriceNT(), 0.01);
+        assertTrue("innogy 2027 musí načíst 2027 regulované ceny z raw JSON", innogyItems.get(0).getDistVT() > 0);
+
+        // 3. PRE 2027 (7 skupin VT, 6 skupin NT, bez DPH v závorkách)
+        String pre2027 = """
+                Pražská energetika, a. s.
+                PRE PROUD EKO 2027
+                Ceník elektřiny pro domácnosti platný od 1. 1. 2027
+                Distribuční území: PREdistribuce, a. s.
+                Ceny uvedené v závorkách jsou bez DPH.
+                Cena za spotřebovanou elektřinu
+                ve vysokém tarifu (3 100,00) (3 200,00) (3 250,00) (3 300,00) (3 350,00) (3 400,00) (3 450,00)
+                v nízkém tarifu (2 800,00) (2 850,00) (2 900,00) (2 950,00) (3 000,00) (3 050,00)
+                Měsíční plat za odběrné místo (140,00)
+                CENA ZA DISTRIBUOVANÉ MNOŽSTVÍ
+                """;
+        List<PriceListModel> preItems = PdfParserFactory.parsePdf(null, pre2027);
+        assertEquals(9, preItems.size());
+        assertEquals("D 57d", preItems.get(7).getRate());
+        assertEquals(3400.0, preItems.get(7).getPriceVT(), 0.01);
+        assertEquals(3000.0, preItems.get(7).getPriceNT(), 0.01);
+        assertEquals("D 61d", preItems.get(8).getRate());
+        assertEquals(3450.0, preItems.get(8).getPriceVT(), 0.01);
+        assertEquals(3050.0, preItems.get(8).getPriceNT(), 0.01);
+        assertTrue("PRE 2027 musí načíst 2027 regulované ceny z raw JSON", preItems.get(0).getDistVT() > 0);
+    }
+
+
+    @Test
+    public void testZeroPoze2027IgnoresNonZeroPoze2() {
+        assertTrue(Calculation.isZeroPozeYear(2026));
+        assertTrue(Calculation.isZeroPozeYear(2027));
+        assertFalse(Calculation.isZeroPozeYear(2025));
+
+        // Ceník typu TEDOM 2027: poze1 = 0, poze2 = 495 -> výpočet ceny za kWh nesmí přičíst 495 Kč/MWh
+        PriceListModel tedom2027 = new PriceListModel(
+                0L, "Klasik", "T-Fix 12", "TEDOM energie s.r.o.",
+                4000.0, 0.0, 119.0, 28.30, "D 02d",
+                2000.0, 0.0, 100.0, 150.0, 200.0, 250.0, 300.0, 350.0, 400.0, 450.0,
+                0.0, 4.0, 500.0, 600.0, 700.0, 800.0, 10.0,
+                121.44, 14.88, 0.0, 495.0, 0.0, 0.0,
+                PdfParserUtils.parseDateToMillis("1.1.2027"),
+                PdfParserUtils.calculateEndOfYear(PdfParserUtils.parseDateToMillis("1.1.2027")),
+                21.0, "ČEZ", "Test", 0L, ""
+        );
+        double[] prices2027 = Calculation.calculatePriceForPriceListKwh(tedom2027, null);
+        double expectedVtWithoutPoze = (4000.0 + 2000.0 + 28.30 + 121.44) / 1000.0;
+        assertEquals("Pro rok 2027 musí calculatePriceForPriceListKwh použít poze1 (0) místo poze2 (495)",
+                expectedVtWithoutPoze, prices2027[0], 0.0001);
     }
 
 }

@@ -61,7 +61,7 @@ public class TedomPdfParser implements PdfPriceListParser {
             }
         }
 
-        // Datum platnosti od
+        // Datum platnosti od (obchodní část)
         long platnostOD = 0;
         Pattern odPattern = Pattern.compile("platný\\s+od\\s+(\\d{1,2}\\.\\s*\\d{1,2}\\.\\s*\\d{4})", Pattern.CASE_INSENSITIVE);
         Matcher odMatcher = odPattern.matcher(cleanText);
@@ -78,6 +78,20 @@ public class TedomPdfParser implements PdfPriceListParser {
                 String dateGroup = altOdMatcher.group(1);
                 if (dateGroup != null) {
                     platnostOD = PdfParserUtils.parseDateToMillis(dateGroup);
+                }
+            }
+        }
+
+        // Pokud jsou regulované ceny platné až v novějším kalendářním roce (např. obchodní od 15.9.2026, regulované od 1.1.2027),
+        // posune platnost OD na datum účinnosti regulovaných cen.
+        Pattern regOdPattern = Pattern.compile("Regulované\\s+ceny\\s+platné\\s+od\\s+(\\d{1,2}\\.\\s*\\d{1,2}\\.\\s*\\d{4})", Pattern.CASE_INSENSITIVE);
+        Matcher regOdMatcher = regOdPattern.matcher(cleanText);
+        if (regOdMatcher.find()) {
+            String regDateGroup = regOdMatcher.group(1);
+            if (regDateGroup != null) {
+                long regDateMillis = PdfParserUtils.parseDateToMillis(regDateGroup);
+                if (regDateMillis > 0 && (platnostOD == 0 || PdfParserUtils.getYearFromMillis(regDateMillis) > PdfParserUtils.getYearFromMillis(platnostOD))) {
+                    platnostOD = regDateMillis;
                 }
             }
         }
@@ -130,6 +144,23 @@ public class TedomPdfParser implements PdfPriceListParser {
 
         boolean isMonthlyProduct = produkt.toLowerCase().contains("jistota na měsíc") || produkt.toLowerCase().contains("jistota na mesic");
 
+        String[][] allRateDefs = {
+                {"D 01d", "Klasik"},
+                {"D 02d", "Klasik"},
+                {"D 25d", "AKU"},
+                {"D 26d", "AKU"},
+                {"D 27d", "Elektromobil"},
+                {"D 35d", "Kombi"},
+                {"D 45d", "Přímotop"},
+                {"D 56d", "Přímotop"},
+                {"D 57d", "Přímotop"},
+                {"D 61d", "Víkend"}
+        };
+        boolean withoutD56d = PdfParserUtils.isWithoutD56d(platnostOD);
+        String[][] rateDefs = PdfParserUtils.filterRatesForDate(allRateDefs, platnostOD);
+        int expectedRateCount = rateDefs.length;
+        int expectedNtCount = expectedRateCount - 2;
+
         // Extrakce obchodních cen z řádků PDF
         List<Double> vtList = new ArrayList<>();
         List<Double> ntList = new ArrayList<>();
@@ -141,11 +172,11 @@ public class TedomPdfParser implements PdfPriceListParser {
             if (rowStr.startsWith("(")) continue; // Přeskočit ceny s DPH v závorce
 
             List<Double> rowNums = parseNumbersFromLine(rowStr);
-            if (rowNums.size() == 10 && allInRange(rowNums, 10.0, 500.0) && platList.isEmpty()) {
+            if (rowNums.size() == expectedRateCount && allInRange(rowNums, 10.0, 500.0) && platList.isEmpty()) {
                 platList = rowNums;
-            } else if (rowNums.size() == 10 && allInRange(rowNums, 1000.0, 10000.0) && vtList.isEmpty()) {
+            } else if (rowNums.size() == expectedRateCount && allInRange(rowNums, 1000.0, 10000.0) && vtList.isEmpty()) {
                 vtList = rowNums;
-            } else if (rowNums.size() == 8 && allInRange(rowNums, 1000.0, 10000.0) && ntList.isEmpty()) {
+            } else if (rowNums.size() == expectedNtCount && allInRange(rowNums, 1000.0, 10000.0) && ntList.isEmpty()) {
                 ntList = rowNums;
             }
         }
@@ -171,46 +202,37 @@ public class TedomPdfParser implements PdfPriceListParser {
             }
         }
 
-        List<Double> regDistVT = (!regRows.isEmpty() && regRows.get(0).size() == 10) ? regRows.get(0) : new ArrayList<>();
-        List<Double> regDistNT = (regRows.size() > 1 && regRows.get(1).size() == 8) ? regRows.get(1) : new ArrayList<>();
-        List<Double> regJ0 = (regRows.size() > 2 && regRows.get(2).size() == 10) ? regRows.get(2) : new ArrayList<>();
-        List<Double> regJ1 = (regRows.size() > 3 && regRows.get(3).size() == 10) ? regRows.get(3) : new ArrayList<>();
-        List<Double> regJ2 = (regRows.size() > 4 && regRows.get(4).size() == 10) ? regRows.get(4) : new ArrayList<>();
-        List<Double> regJ3 = (regRows.size() > 5 && regRows.get(5).size() == 10) ? regRows.get(5) : new ArrayList<>();
-        List<Double> regJ4 = (regRows.size() > 6 && regRows.get(6).size() == 10) ? regRows.get(6) : new ArrayList<>();
-        List<Double> regJ5 = (regRows.size() > 7 && regRows.get(7).size() == 10) ? regRows.get(7) : new ArrayList<>();
-        List<Double> regJ6 = (regRows.size() > 8 && regRows.get(8).size() == 10) ? regRows.get(8) : new ArrayList<>();
-        List<Double> regJ7 = (regRows.size() > 9 && regRows.get(9).size() == 10) ? regRows.get(9) : new ArrayList<>();
+        List<Double> regDistVT = (!regRows.isEmpty() && regRows.get(0).size() == expectedRateCount) ? regRows.get(0) : new ArrayList<>();
+        List<Double> regDistNT = (regRows.size() > 1 && regRows.get(1).size() == expectedNtCount) ? regRows.get(1) : new ArrayList<>();
+        List<Double> regJ0 = (regRows.size() > 2 && regRows.get(2).size() == expectedRateCount) ? regRows.get(2) : new ArrayList<>();
+        List<Double> regJ1 = (regRows.size() > 3 && regRows.get(3).size() == expectedRateCount) ? regRows.get(3) : new ArrayList<>();
+        List<Double> regJ2 = (regRows.size() > 4 && regRows.get(4).size() == expectedRateCount) ? regRows.get(4) : new ArrayList<>();
+        List<Double> regJ3 = (regRows.size() > 5 && regRows.get(5).size() == expectedRateCount) ? regRows.get(5) : new ArrayList<>();
+        List<Double> regJ4 = (regRows.size() > 6 && regRows.get(6).size() == expectedRateCount) ? regRows.get(6) : new ArrayList<>();
+        List<Double> regJ5 = (regRows.size() > 7 && regRows.get(7).size() == expectedRateCount) ? regRows.get(7) : new ArrayList<>();
+        List<Double> regJ6 = (regRows.size() > 8 && regRows.get(8).size() == expectedRateCount) ? regRows.get(8) : new ArrayList<>();
+        List<Double> regJ7 = (regRows.size() > 9 && regRows.get(9).size() == expectedRateCount) ? regRows.get(9) : new ArrayList<>();
         List<Double> regJ10 = (regRows.size() > 10 && !regRows.get(10).isEmpty()) ? regRows.get(10) : new ArrayList<>();
         List<Double> regJ11 = (regRows.size() > 11 && !regRows.get(11).isEmpty()) ? regRows.get(11) : new ArrayList<>();
         List<Double> regJ12 = (regRows.size() > 12 && !regRows.get(12).isEmpty()) ? regRows.get(12) : new ArrayList<>();
         List<Double> regJ13 = (regRows.size() > 13 && !regRows.get(13).isEmpty()) ? regRows.get(13) : new ArrayList<>();
         List<Double> regJ14 = (regRows.size() > 14 && !regRows.get(14).isEmpty()) ? regRows.get(14) : new ArrayList<>();
-        List<Double> regJ8 = (regRows.size() > 15 && regRows.get(15).size() >= 9) ? regRows.get(15) : new ArrayList<>();
-        List<Double> regJ9 = (regRows.size() > 16 && regRows.get(16).size() == 10) ? regRows.get(16) : new ArrayList<>();
+        List<Double> regJ8 = (!withoutD56d && regRows.size() > 15 && regRows.get(15).size() >= 9) ? regRows.get(15) : new ArrayList<>();
+        int j9RowIndex = withoutD56d ? 15 : 16;
+        List<Double> regJ9 = (regRows.size() > j9RowIndex && regRows.get(j9RowIndex).size() == expectedRateCount) ? regRows.get(j9RowIndex) : new ArrayList<>();
 
-        String[][] rateDefs = {
-                {"D 01d", "Klasik"},
-                {"D 02d", "Klasik"},
-                {"D 25d", "AKU"},
-                {"D 26d", "AKU"},
-                {"D 27d", "Elektromobil"},
-                {"D 35d", "Kombi"},
-                {"D 45d", "Přímotop"},
-                {"D 56d", "Přímotop"},
-                {"D 57d", "Přímotop"},
-                {"D 61d", "Víkend"}
-        };
+        // Ostatní regulované složky pro rok 2027+ načtené přímo z PDF (při nenalezení zůstane 0.0 a doplní se z raw JSON)
+        double parsedSysServ2027 = withoutD56d ? extractOtherChargeNearLabel(lines, "Systémové služby") : 0.0;
+        double parsedActivity2027 = withoutD56d ? extractOtherChargeNearLabel(lines, "Provoz nesíťové infrastruktury") : 0.0;
+        double parsedPoze2_2027 = withoutD56d ? extractPoze2FromPdf(cleanText) : 0.0;
 
         List<Double> monthlyVtPrices = isMonthlyProduct ? extractMonthlyPricesFromPage3(cleanText) : new ArrayList<>();
 
-        if (isMonthlyProduct && monthlyVtPrices.size() == 12) {
-            // Sestavení 12 měsíčních ceníků pro produkt Jistota na měsíc
-            Calendar baseCal = Calendar.getInstance();
-            baseCal.setTimeInMillis(platnostOD > 0 ? platnostOD : System.currentTimeMillis());
-            int year = baseCal.get(Calendar.YEAR);
+        if (isMonthlyProduct && !monthlyVtPrices.isEmpty()) {
+            // Sestavení měsíčních ceníků pro produkt Jistota na měsíc (1 až 12 zveřejněných měsíců)
+            int year = PdfParserUtils.getYearFromMillis(platnostOD);
 
-            for (int m = 1; m <= 12; m++) {
+            for (int m = 1; m <= monthlyVtPrices.size(); m++) {
                 Calendar calStart = Calendar.getInstance();
                 calStart.set(Calendar.YEAR, year);
                 calStart.set(Calendar.MONTH, m - 1);
@@ -234,10 +256,11 @@ public class TedomPdfParser implements PdfPriceListParser {
                 double monthlyVt = monthlyVtPrices.get(m - 1);
 
                 boolean is2025M = calStart.get(Calendar.YEAR) == 2025;
-                double mSysServ = is2025M ? 170.92 : 164.24;
-                double mAct = is2025M ? (calStart.get(Calendar.MONTH) < Calendar.SEPTEMBER ? 10.84 : 12.45) : 12.87;
+                boolean is2027PlusM = calStart.get(Calendar.YEAR) >= PdfParserUtils.YEAR_WITHOUT_D56D;
+                double mSysServ = is2027PlusM ? parsedSysServ2027 : (is2025M ? 170.92 : 164.24);
+                double mAct = is2027PlusM ? parsedActivity2027 : (is2025M ? (calStart.get(Calendar.MONTH) < Calendar.SEPTEMBER ? 10.84 : 12.45) : 12.87);
                 double mPoze1 = is2025M ? 84.70 : 0.0;
-                double mPoze2 = is2025M ? 495.00 : 0.0;
+                double mPoze2 = is2027PlusM ? parsedPoze2_2027 : (is2025M ? 495.00 : 0.0);
 
                 for (int i = 0; i < rateDefs.length; i++) {
                     String sazba = PdfParserUtils.formatSazba(rateDefs[i][0]);
@@ -255,12 +278,12 @@ public class TedomPdfParser implements PdfPriceListParser {
                     double j5 = i < regJ5.size() ? regJ5.get(i) : 0.0;
                     double j6 = i < regJ6.size() ? regJ6.get(i) : 0.0;
                     double j7 = i < regJ7.size() ? regJ7.get(i) : 0.0;
-                    double j10 = (i == 8 && !regJ10.isEmpty()) ? regJ10.get(0) : 0.0;
-                    double j11 = (i == 8 && !regJ11.isEmpty()) ? regJ11.get(0) : 0.0;
-                    double j12 = (i == 8 && !regJ12.isEmpty()) ? regJ12.get(0) : 0.0;
-                    double j13 = (i == 8 && !regJ13.isEmpty()) ? regJ13.get(0) : 0.0;
-                    double j14 = (i == 8 && !regJ14.isEmpty()) ? regJ14.get(0) : 0.0;
-                    double j8 = (i != 8 && !regJ8.isEmpty()) ? regJ8.get(i < 8 ? i : i - 1) : 0.0;
+                    double j10 = withoutD56d ? (i < regJ10.size() ? regJ10.get(i) : 0.0) : ((i == 8 && !regJ10.isEmpty()) ? regJ10.get(0) : 0.0);
+                    double j11 = withoutD56d ? (i < regJ11.size() ? regJ11.get(i) : 0.0) : ((i == 8 && !regJ11.isEmpty()) ? regJ11.get(0) : 0.0);
+                    double j12 = withoutD56d ? (i < regJ12.size() ? regJ12.get(i) : 0.0) : ((i == 8 && !regJ12.isEmpty()) ? regJ12.get(0) : 0.0);
+                    double j13 = withoutD56d ? (i < regJ13.size() ? regJ13.get(i) : 0.0) : ((i == 8 && !regJ13.isEmpty()) ? regJ13.get(0) : 0.0);
+                    double j14 = withoutD56d ? (i < regJ14.size() ? regJ14.get(i) : 0.0) : ((i == 8 && !regJ14.isEmpty()) ? regJ14.get(0) : 0.0);
+                    double j8 = (!withoutD56d && i != 8 && !regJ8.isEmpty()) ? regJ8.get(i < 8 ? i : i - 1) : 0.0;
                     double j9 = i < regJ9.size() ? regJ9.get(i) : 0.0;
 
                     PriceListModel model = new PriceListModel(
@@ -292,11 +315,20 @@ public class TedomPdfParser implements PdfPriceListParser {
             }
         } else {
             // Standardní roční / sezónní ceník
+            int yearOD = PdfParserUtils.getYearFromMillis(platnostOD);
+            boolean isYear2025 = yearOD == 2025;
+            boolean isYear2027Plus = yearOD >= PdfParserUtils.YEAR_WITHOUT_D56D;
+
+            double defaultSysServ = isYear2027Plus ? parsedSysServ2027 : (isYear2025 ? 170.92 : 164.24);
+            double defaultAct = isYear2027Plus ? parsedActivity2027 : (isYear2025 ? (is2025Split ? 10.84 : 12.45) : 12.87);
+            double defaultPoze1 = isYear2025 ? 84.70 : 0.0;
+            double defaultPoze2 = isYear2027Plus ? parsedPoze2_2027 : (isYear2025 ? 495.00 : 0.0);
+
             for (int i = 0; i < rateDefs.length; i++) {
                 String sazba = PdfParserUtils.formatSazba(rateDefs[i][0]);
                 String rada = rateDefs[i][1];
 
-                double vt = vtList.size() == 10 ? vtList.get(i) : 0.0;
+                double vt = vtList.size() == expectedRateCount ? vtList.get(i) : 0.0;
                 double nt = 0.0;
                 if (!sazba.contains("01d") && !sazba.contains("02d")) {
                     int ntIndex = i - 2;
@@ -304,7 +336,7 @@ public class TedomPdfParser implements PdfPriceListParser {
                         nt = ntList.get(ntIndex);
                     }
                 }
-                double plat = platList.size() == 10 ? platList.get(i) : 0.0;
+                double plat = platList.size() == expectedRateCount ? platList.get(i) : 0.0;
 
                 double dVT = i < regDistVT.size() ? regDistVT.get(i) : 0.0;
                 double dNT = (!sazba.contains("01d") && !sazba.contains("02d") && (i - 2) < regDistNT.size()) ? regDistNT.get(i - 2) : 0.0;
@@ -316,23 +348,13 @@ public class TedomPdfParser implements PdfPriceListParser {
                 double j5 = i < regJ5.size() ? regJ5.get(i) : 0.0;
                 double j6 = i < regJ6.size() ? regJ6.get(i) : 0.0;
                 double j7 = i < regJ7.size() ? regJ7.get(i) : 0.0;
-                double j10 = (i == 8 && !regJ10.isEmpty()) ? regJ10.get(0) : 0.0;
-                double j11 = (i == 8 && !regJ11.isEmpty()) ? regJ11.get(0) : 0.0;
-                double j12 = (i == 8 && !regJ12.isEmpty()) ? regJ12.get(0) : 0.0;
-                double j13 = (i == 8 && !regJ13.isEmpty()) ? regJ13.get(0) : 0.0;
-                double j14 = (i == 8 && !regJ14.isEmpty()) ? regJ14.get(0) : 0.0;
-                double j8 = (i != 8 && !regJ8.isEmpty()) ? regJ8.get(i < 8 ? i : i - 1) : 0.0;
+                double j10 = withoutD56d ? (i < regJ10.size() ? regJ10.get(i) : 0.0) : ((i == 8 && !regJ10.isEmpty()) ? regJ10.get(0) : 0.0);
+                double j11 = withoutD56d ? (i < regJ11.size() ? regJ11.get(i) : 0.0) : ((i == 8 && !regJ11.isEmpty()) ? regJ11.get(0) : 0.0);
+                double j12 = withoutD56d ? (i < regJ12.size() ? regJ12.get(i) : 0.0) : ((i == 8 && !regJ12.isEmpty()) ? regJ12.get(0) : 0.0);
+                double j13 = withoutD56d ? (i < regJ13.size() ? regJ13.get(i) : 0.0) : ((i == 8 && !regJ13.isEmpty()) ? regJ13.get(0) : 0.0);
+                double j14 = withoutD56d ? (i < regJ14.size() ? regJ14.get(i) : 0.0) : ((i == 8 && !regJ14.isEmpty()) ? regJ14.get(0) : 0.0);
+                double j8 = (!withoutD56d && i != 8 && !regJ8.isEmpty()) ? regJ8.get(i < 8 ? i : i - 1) : 0.0;
                 double j9 = i < regJ9.size() ? regJ9.get(i) : 0.0;
-
-                Calendar calOD = Calendar.getInstance();
-                calOD.setTimeInMillis(platnostOD > 0 ? platnostOD : System.currentTimeMillis());
-                int yearOD = calOD.get(Calendar.YEAR);
-                boolean isYear2025 = yearOD == 2025;
-
-                double defaultSysServ = isYear2025 ? 170.92 : 164.24;
-                double defaultAct = isYear2025 ? (is2025Split ? 10.84 : 12.45) : 12.87;
-                double defaultPoze1 = isYear2025 ? 84.70 : 0.0;
-                double defaultPoze2 = isYear2025 ? 495.00 : 0.0;
 
                 PriceListModel model = new PriceListModel(
                         0L,
@@ -373,6 +395,47 @@ public class TedomPdfParser implements PdfPriceListParser {
 
 
     /**
+     * Extrahuje hodnotu ostatní regulované složky (např. Systémové služby, Provoz nesíťové infrastruktury)
+     * z řádku s popiskem nebo bezprostředně předchozího řádku bez DPH.
+     */
+    private double extractOtherChargeNearLabel(String[] lines, String label) {
+        String lowerLabel = label.toLowerCase();
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i].trim();
+            if (line.toLowerCase().contains(lowerLabel)) {
+                List<Double> nums = parseNumbersFromLine(line);
+                if (!nums.isEmpty()) {
+                    return nums.get(0);
+                }
+                if (i > 0) {
+                    List<Double> prevNums = parseNumbersFromLine(lines[i - 1].trim());
+                    if (!prevNums.isEmpty()) {
+                        return prevNums.get(0);
+                    }
+                }
+            }
+        }
+        return 0.0;
+    }
+
+
+    /**
+     * Extrahuje sazbu POZE podle spotřeby (řádek J) bez DPH z textu PDF ceníku TEDOM.
+     */
+    private double extractPoze2FromPdf(String cleanText) {
+        Pattern p = Pattern.compile("cena\\s+podle\\s+spotřeby:\\s*(\\d+(?:[\\s\\u00a0]\\d+)*(?:,\\d{1,2})?)\\s*Kč\\s+bez\\s+DPH", Pattern.CASE_INSENSITIVE);
+        Matcher m = p.matcher(cleanText);
+        if (m.find()) {
+            String val = m.group(1);
+            if (val != null) {
+                return PdfParserUtils.parsePrice(val);
+            }
+        }
+        return 0.0;
+    }
+
+
+    /**
      * Křížová kontrola součtových řádků L (A+D+G+K) a M (B+E+G+K) z PDF oproti rozparsovaným ceníkovým modelům.
      *
      * @param pdfText    Text z PDF
@@ -392,21 +455,30 @@ public class TedomPdfParser implements PdfPriceListParser {
         List<Double> mPrices = new ArrayList<>();
 
         String[] lines = cleanText.split("\n");
-        for (String line : lines) {
-            String l = line.trim();
+        for (int idx = 0; idx < lines.length; idx++) {
+            String l = lines[idx].trim();
             if (l.contains("Cena ve VT (Kč/MWh) L") || (l.contains("Cena ve VT") && l.contains("L"))) {
                 List<Double> rowNums = parseNumbersFromLine(l);
-                if (rowNums.size() == 10) lPrices = rowNums;
+                if (rowNums.isEmpty() && idx > 0) {
+                    rowNums = parseNumbersFromLine(lines[idx - 1].trim());
+                }
+                if (rowNums.size() == 9 || rowNums.size() == 10) lPrices = rowNums;
             }
             if (l.contains("Cena v NT (Kč/MWh) M") || (l.contains("Cena v NT") && l.contains("M"))) {
                 List<Double> rowNums = parseNumbersFromLine(l);
-                if (rowNums.size() == 8 || rowNums.size() == 10) mPrices = rowNums;
+                if (rowNums.isEmpty() && idx > 0) {
+                    rowNums = parseNumbersFromLine(lines[idx - 1].trim());
+                }
+                if (rowNums.size() == 7 || rowNums.size() == 8 || rowNums.size() == 9 || rowNums.size() == 10) {
+                    mPrices = rowNums;
+                }
             }
         }
 
         if (lPrices.isEmpty()) return true;
 
-        for (int i = 0; i < Math.min(10, parsedList.size()); i++) {
+        int rateCount = Math.min(lPrices.size(), parsedList.size());
+        for (int i = 0; i < rateCount; i++) {
             PriceListModel m = parsedList.get(i);
             double calcL = m.getPriceVT() + m.getDistVT() + m.getSystemServices() + m.getTax();
             double pdfL = lPrices.get(i);
@@ -414,7 +486,7 @@ public class TedomPdfParser implements PdfPriceListParser {
                 return false;
             }
             if (!mPrices.isEmpty() && i >= 2) {
-                int mIndex = mPrices.size() == 8 ? i - 2 : i;
+                int mIndex = (mPrices.size() == lPrices.size() - 2) ? i - 2 : i;
                 if (mIndex < mPrices.size()) {
                     double calcM = m.getPriceNT() + m.getDistNT() + m.getSystemServices() + m.getTax();
                     double pdfM = mPrices.get(mIndex);
@@ -430,10 +502,10 @@ public class TedomPdfParser implements PdfPriceListParser {
 
 
     /**
-     * Extrahuje 12 měsíčních cen bez DPH z tabulky na straně 3 pro produkt Jistota na měsíc.
+     * Extrahuje zveřejněné měsíční ceny bez DPH z tabulky na straně 3 pro produkt Jistota na měsíc (1 až 12 měsíců).
      *
      * @param pdfText Extrahovaný text z PDF
-     * @return Seznam 12 měsíčních cen bez DPH pro Leden až Prosinec
+     * @return Seznam zveřejněných měsíčních cen bez DPH od Ledna dále
      */
     private List<Double> extractMonthlyPricesFromPage3(String pdfText) {
         List<Double> list = new ArrayList<>();
@@ -449,11 +521,19 @@ public class TedomPdfParser implements PdfPriceListParser {
         if (idx < 0) {
             idx = pdfText.indexOf("Vypoctena obchodni cena");
         }
-        int page3Index = idx >= 0 ? Math.max(0, idx - 1000) : 0;
+        int page3Index = Math.max(idx, 0);
         String p3Text = pdfText.substring(page3Index);
 
+        int footerIdx = p3Text.indexOf("Ceny jsou uváděny");
+        if (footerIdx > 0) {
+            p3Text = p3Text.substring(0, footerIdx);
+        }
+        int exampleIdx = p3Text.indexOf("Příklad výpočtu");
+        if (exampleIdx > 0) {
+            p3Text = p3Text.substring(0, exampleIdx);
+        }
+
         String[] lines = p3Text.split("\n");
-        List<Double> page3Floats = new ArrayList<>();
         for (String l : lines) {
             String clean = l.trim();
             if (!clean.startsWith("(") && !clean.endsWith(")")) {
@@ -461,18 +541,13 @@ public class TedomPdfParser implements PdfPriceListParser {
                 Matcher m = p.matcher(clean);
                 if (m.find()) {
                     double price = PdfParserUtils.parsePrice(clean);
-                    if (price > 100.0) {
-                        page3Floats.add(price);
+                    if (price > 100.0 && list.size() < 12) {
+                        list.add(price);
                     }
                 }
             }
         }
 
-        if (page3Floats.size() >= 12) {
-            for (int i = 0; i < 12; i++) {
-                list.add(page3Floats.get(i));
-            }
-        }
         return list;
     }
 

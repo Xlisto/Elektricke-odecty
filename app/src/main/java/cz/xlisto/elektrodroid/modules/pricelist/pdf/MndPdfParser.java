@@ -135,7 +135,7 @@ public class MndPdfParser implements PdfPriceListParser {
             }
         }
 
-        String[][] rateDefs = {
+        String[][] allRateDefs = {
                 {"D 01d", "Standard"},
                 {"D 02d", "Standard"},
                 {"D 25d", "Aku 8H"},
@@ -147,14 +147,21 @@ public class MndPdfParser implements PdfPriceListParser {
                 {"D 57d", "Elektrické topení"},
                 {"D 61d", "Víkend"}
         };
+        boolean withoutD56d = PdfParserUtils.isWithoutD56d(platnostOD);
+        String[][] rateDefs = PdfParserUtils.filterRatesForDate(allRateDefs, platnostOD);
 
+        // Mapování sloupců obchodních cen na distribuční sazby pro 10 sazeb (do 2026) a 9 sazeb (od 2027)
         int[] vtSeries7 = {0, 0, 1, 1, 1, 2, 3, 4, 5, 6};
         int[] rateSeries8 = {0, 0, 1, 1, 2, 3, 4, 5, 6, 7};
         int[] ntSeries7 = {0, 0, 1, 2, 3, 4, 5, 6};
 
-        double[] vtPrices = new double[10];
-        double[] ntPrices = new double[10];
-        double[] platPrices = new double[10];
+        int[] vtSeries6_2027 = {0, 0, 1, 1, 1, 2, 3, 4, 5};
+        int[] rateSeries7_2027 = {0, 0, 1, 1, 2, 3, 4, 5, 6};
+        int[] ntSeries6_2027 = {0, 0, 1, 2, 3, 4, 5};
+
+        double[] vtPrices = new double[rateDefs.length];
+        double[] ntPrices = new double[rateDefs.length];
+        double[] platPrices = new double[rateDefs.length];
 
         // 1. Vyhledání obchodní tabulky z Přílohy ceníku (zpravidla druhá stránka)
         int prilohaIndex = cleanText.indexOf("Příloha ceníku");
@@ -185,9 +192,9 @@ public class MndPdfParser implements PdfPriceListParser {
 
         for (String l : commLines) {
             String lower = l.toLowerCase();
-            if (lower.contains("ve vysokém tarifu")) {
+            if (lower.contains("ve vysokém tarifu") || lower.contains("ve vysokém")) {
                 currentMode = "vt";
-            } else if (lower.contains("v nízkém tarifu")) {
+            } else if (lower.contains("v nízkém tarifu") || lower.contains("v nízkém")) {
                 currentMode = "nt";
             } else if ((lower.contains("měsíční platba") || lower.contains("stálý plat") || lower.contains("stálá platba")) && !lower.contains("celkem")) {
                 currentMode = "plat";
@@ -204,22 +211,40 @@ public class MndPdfParser implements PdfPriceListParser {
         }
 
         if (!vts.isEmpty()) {
-            for (int i = 0; i < 10; i++) {
-                if (vts.size() == 1) vtPrices[i] = vts.get(0);
-                else if (vts.size() == 7) vtPrices[i] = vts.get(vtSeries7[i]);
-                else if (vts.size() == 8) vtPrices[i] = vts.get(rateSeries8[i]);
-                else if (i < vts.size()) vtPrices[i] = vts.get(i);
+            for (int i = 0; i < rateDefs.length; i++) {
+                if (withoutD56d) {
+                    if (vts.size() == 1) vtPrices[i] = vts.get(0);
+                    else if (vts.size() == 6) vtPrices[i] = vts.get(vtSeries6_2027[i]);
+                    else if (vts.size() == 7) vtPrices[i] = vts.get(rateSeries7_2027[i]);
+                    else if (i < vts.size()) vtPrices[i] = vts.get(i);
 
-                if (plats.size() == 1) platPrices[i] = plats.get(0);
-                else if (plats.size() == 7) platPrices[i] = plats.get(vtSeries7[i]);
-                else if (plats.size() == 8) platPrices[i] = plats.get(rateSeries8[i]);
-                else if (i < plats.size()) platPrices[i] = plats.get(i);
+                    if (plats.size() == 1) platPrices[i] = plats.get(0);
+                    else if (plats.size() == 6) platPrices[i] = plats.get(vtSeries6_2027[i]);
+                    else if (plats.size() == 7) platPrices[i] = plats.get(rateSeries7_2027[i]);
+                    else if (i < plats.size()) platPrices[i] = plats.get(i);
 
-                if (i >= 2) {
-                    if (nts.size() == 1) ntPrices[i] = nts.get(0);
-                    else if (nts.size() == 7) ntPrices[i] = nts.get(ntSeries7[i - 2]);
-                    else if (nts.size() == 8) ntPrices[i] = nts.get(i - 2);
-                    else if (i - 2 < nts.size()) ntPrices[i] = nts.get(i - 2);
+                    if (i >= 2) {
+                        if (nts.size() == 1) ntPrices[i] = nts.get(0);
+                        else if (nts.size() == 6) ntPrices[i] = nts.get(ntSeries6_2027[i - 2]);
+                        else if (i - 2 < nts.size()) ntPrices[i] = nts.get(i - 2);
+                    }
+                } else {
+                    if (vts.size() == 1) vtPrices[i] = vts.get(0);
+                    else if (vts.size() == 7) vtPrices[i] = vts.get(vtSeries7[i]);
+                    else if (vts.size() == 8) vtPrices[i] = vts.get(rateSeries8[i]);
+                    else if (i < vts.size()) vtPrices[i] = vts.get(i);
+
+                    if (plats.size() == 1) platPrices[i] = plats.get(0);
+                    else if (plats.size() == 7) platPrices[i] = plats.get(vtSeries7[i]);
+                    else if (plats.size() == 8) platPrices[i] = plats.get(rateSeries8[i]);
+                    else if (i < plats.size()) platPrices[i] = plats.get(i);
+
+                    if (i >= 2) {
+                        if (nts.size() == 1) ntPrices[i] = nts.get(0);
+                        else if (nts.size() == 7) ntPrices[i] = nts.get(ntSeries7[i - 2]);
+                        else if (nts.size() == 8) ntPrices[i] = nts.get(i - 2);
+                        else if (i - 2 < nts.size()) ntPrices[i] = nts.get(i - 2);
+                    }
                 }
             }
         } else {

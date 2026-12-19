@@ -53,6 +53,19 @@ public class PrePdfParser implements PdfPriceListParser {
             }
         }
 
+        // Pokud ceník uvádí platnost regulovaných/distribučních cen v novějším kalendářním roce, posune platnost OD.
+        Pattern regOdPattern = Pattern.compile("(?:regulovan|distribuč)[^\n]*?od\\s*(\\d{1,2}\\.\\s*\\d{1,2}\\.\\s*\\d{4})", Pattern.CASE_INSENSITIVE);
+        Matcher regOdMatcher = regOdPattern.matcher(pdfText);
+        if (regOdMatcher.find()) {
+            String dateGroup = regOdMatcher.group(1);
+            if (dateGroup != null) {
+                long regDateMillis = PdfParserUtils.parseDateToMillis(dateGroup);
+                if (regDateMillis > 0 && (platnostOD == 0 || PdfParserUtils.getYearFromMillis(regDateMillis) > PdfParserUtils.getYearFromMillis(platnostOD))) {
+                    platnostOD = regDateMillis;
+                }
+            }
+        }
+
         // Rozpoznání zda jde o 2025 s počátkem před zářím
         boolean is2025Split = PdfParserUtils.is2025BeforeSeptember(platnostOD);
         if (is2025Split) {
@@ -94,7 +107,7 @@ public class PrePdfParser implements PdfPriceListParser {
 
         double defaultPlat = !platPrices.isEmpty() ? platPrices.get(0) : 0.0;
 
-        String[][] rateDefs = {
+        String[][] allRateDefs = {
                 {"D 01d", "KLASIK 24"},
                 {"D 02d", "KLASIK 24"},
                 {"D 25d", "AKU 8"},
@@ -106,14 +119,16 @@ public class PrePdfParser implements PdfPriceListParser {
                 {"D 57d", "TOPENÍ 20"},
                 {"D 61d", "Víkend 24"}
         };
+        boolean withoutD56d = PdfParserUtils.isWithoutD56d(platnostOD);
+        String[][] rateDefs = PdfParserUtils.filterRatesForDate(allRateDefs, platnostOD);
 
         for (int i = 0; i < rateDefs.length; i++) {
             String[] def = rateDefs[i];
             String sazba = PdfParserUtils.formatSazba(def[0]);
             String rada = def[1];
 
-            double vt = getVtForRate(sazba, i, vtPrices);
-            double nt = getNtForRate(sazba, i, ntPrices);
+            double vt = getVtForRate(sazba, i, rateDefs.length, withoutD56d, vtPrices);
+            double nt = getNtForRate(sazba, i, rateDefs.length, withoutD56d, ntPrices);
 
             PriceListModel model = new PriceListModel(
                     0L,
@@ -241,32 +256,55 @@ public class PrePdfParser implements PdfPriceListParser {
     }
 
 
-    private double getVtForRate(String sazba, int index, List<Double> vtPrices) {
+    private double getVtForRate(String sazba, int index, int rateCount, boolean withoutD56d, List<Double> vtPrices) {
         if (vtPrices.isEmpty()) return 0.0;
-        if (vtPrices.size() == 10) return vtPrices.get(index);
+        if (vtPrices.size() == rateCount) return vtPrices.get(index);
         if (sazba.contains("01d") || sazba.contains("02d")) return vtPrices.get(0);
         if (sazba.contains("25d") || sazba.contains("26d"))
             return vtPrices.size() > 1 ? vtPrices.get(1) : vtPrices.get(0);
         if (sazba.contains("27d")) return vtPrices.size() > 2 ? vtPrices.get(2) : vtPrices.get(0);
         if (sazba.contains("35d")) return vtPrices.size() > 3 ? vtPrices.get(3) : vtPrices.get(0);
         if (sazba.contains("45d")) return vtPrices.size() > 4 ? vtPrices.get(4) : vtPrices.get(0);
-        if (sazba.contains("56d")) return vtPrices.size() > 5 ? vtPrices.get(5) : vtPrices.get(0);
-        if (sazba.contains("57d")) return vtPrices.size() > 6 ? vtPrices.get(6) : vtPrices.get(0);
-        if (sazba.contains("61d")) return vtPrices.size() > 7 ? vtPrices.get(7) : vtPrices.get(0);
+        if (withoutD56d) {
+            if (sazba.contains("57d"))
+                return vtPrices.size() > 5 ? vtPrices.get(5) : vtPrices.get(0);
+            if (sazba.contains("61d"))
+                return vtPrices.size() > 6 ? vtPrices.get(6) : vtPrices.get(0);
+        } else {
+            if (sazba.contains("56d"))
+                return vtPrices.size() > 5 ? vtPrices.get(5) : vtPrices.get(0);
+            if (sazba.contains("57d"))
+                return vtPrices.size() > 6 ? vtPrices.get(6) : vtPrices.get(0);
+            if (sazba.contains("61d"))
+                return vtPrices.size() > 7 ? vtPrices.get(7) : vtPrices.get(0);
+        }
         return vtPrices.get(0);
     }
 
 
-    private double getNtForRate(String sazba, int index, List<Double> ntPrices) {
+    private double getNtForRate(String sazba, int index, int rateCount, boolean withoutD56d, List<Double> ntPrices) {
         if (ntPrices.isEmpty() || sazba.contains("01d") || sazba.contains("02d")) return 0.0;
-        if (ntPrices.size() == 10) return ntPrices.get(index);
+        if (ntPrices.size() == rateCount) return ntPrices.get(index);
+        if (withoutD56d && ntPrices.size() == rateCount - 2 && index >= 2) {
+            return ntPrices.get(index - 2);
+        }
         if (sazba.contains("25d") || sazba.contains("26d")) return ntPrices.get(0);
         if (sazba.contains("27d")) return ntPrices.size() > 1 ? ntPrices.get(1) : ntPrices.get(0);
         if (sazba.contains("35d")) return ntPrices.size() > 2 ? ntPrices.get(2) : ntPrices.get(0);
         if (sazba.contains("45d")) return ntPrices.size() > 3 ? ntPrices.get(3) : ntPrices.get(0);
-        if (sazba.contains("56d")) return ntPrices.size() > 4 ? ntPrices.get(4) : ntPrices.get(0);
-        if (sazba.contains("57d")) return ntPrices.size() > 5 ? ntPrices.get(5) : ntPrices.get(0);
-        if (sazba.contains("61d")) return ntPrices.size() > 6 ? ntPrices.get(6) : ntPrices.get(0);
+        if (withoutD56d) {
+            if (sazba.contains("57d"))
+                return ntPrices.size() > 4 ? ntPrices.get(4) : ntPrices.get(0);
+            if (sazba.contains("61d"))
+                return ntPrices.size() > 5 ? ntPrices.get(5) : ntPrices.get(0);
+        } else {
+            if (sazba.contains("56d"))
+                return ntPrices.size() > 4 ? ntPrices.get(4) : ntPrices.get(0);
+            if (sazba.contains("57d"))
+                return ntPrices.size() > 5 ? ntPrices.get(5) : ntPrices.get(0);
+            if (sazba.contains("61d"))
+                return ntPrices.size() > 6 ? ntPrices.get(6) : ntPrices.get(0);
+        }
         return 0.0;
     }
 
