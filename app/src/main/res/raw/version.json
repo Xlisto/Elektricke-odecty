@@ -1,5 +1,24 @@
 [
   {
+    "version": 167,
+    "date": "20.12.2026",
+    "changes": [
+      "<b>Nová data:</b>",
+      "Doplněny regulované ceny elektřiny pro rok 2027 pro distribuční území ČEZ, EG.D a PRE.",
+      "<b>Nové funkce:</b>",
+      "Podpora ceníků od roku 2027 včetně rozšířeného formátu jističů, odebrání zrušené distribuční sazby D 56d a importu PDF ceníků pro rok 2027. Nulová sazba POZE je uplatněna pro roky 2026 a 2027 napříč celou aplikací i widgety.",
+      "Volitelné automatické skrývání horní lišty při posunu obsahu (v nastavení aplikace).",
+      "<b>Vylepšení:</b>",
+      "Automatická synchronizace označené položky ve spodní navigaci, levém panelu a postranním menu podle právě zobrazené obrazovky.",
+      "Optimalizace plynulosti uživatelského rozhraní, animací a načítání seznamů díky mezipaměti dat a zjednodušení rozvržení.",
+      "<b>Opravy:</b>",
+      "Opraveno mapování názvu ceníku (řady) a sazby (produktu) při importu ceníků z PDF u všech podporovaných dodavatelů.",
+      "Opraveno ošetření neplatného nebo obráceného rozsahu dat ve výběru období a sjednocen formát ukládaných dat.",
+      "Opraven typ textového vstupu u pole produktové řady v editoru ceníku.",
+      "Opraveno zachování rozbalených položek v seznamech, synchronizace odsazení detailů s posunem horní lišty a ošetření systémových okrajů (Edge-to-Edge) i zobrazení klávesnice."
+    ]
+  },
+  {
     "version": 166,
     "date": "27.11.2026",
     "changes": [
