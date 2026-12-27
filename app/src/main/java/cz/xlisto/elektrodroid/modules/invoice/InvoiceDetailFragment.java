@@ -26,7 +26,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 
 import cz.xlisto.elektrodroid.MainActivity;
 import cz.xlisto.elektrodroid.R;
@@ -316,7 +315,10 @@ public class InvoiceDetailFragment extends Fragment implements OnPaddingChangeLi
         boolean hiddenNT = false;
         summaryInvoices.clear();
         SubscriptionPointModel subscriptionPoint = SubscriptionPoint.load(requireActivity());
-        int phaze = Objects.requireNonNull(subscriptionPoint).getPhaze();
+        if (subscriptionPoint == null) {
+            return;
+        }
+        int phaze = subscriptionPoint.getPhaze();
         int countPhaze = subscriptionPoint.getCountPhaze();
         PozeModel poze = Calculation.getPoze(invoices, countPhaze, phaze, requireActivity());
 

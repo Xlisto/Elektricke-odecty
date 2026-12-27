@@ -7,7 +7,6 @@ import androidx.fragment.app.FragmentActivity;
 
 import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.Objects;
 
 import cz.xlisto.elektrodroid.R;
 import cz.xlisto.elektrodroid.databaze.DataInvoiceSource;
@@ -53,13 +52,19 @@ public class WithOutInvoiceService {
      * @param invoiceNew      nový záznam
      */
     public static void cutInvoice(Context context, InvoiceModel invoiceOriginal, InvoiceModel invoiceNew) {
+        SubscriptionPointModel subscriptionPoint = SubscriptionPoint.load(context);
+        if (subscriptionPoint == null || subscriptionPoint.getTableTED() == null) {
+            return;
+        }
+        String tableTed = subscriptionPoint.getTableTED();
         DataInvoiceSource dataInvoiceSource = new DataInvoiceSource(context);
-        String tableTed = Objects.requireNonNull(SubscriptionPoint.load(context)).getTableTED();
         dataInvoiceSource.open();
-        dataInvoiceSource.insertInvoice(tableTed, invoiceNew);
-        dataInvoiceSource.updateInvoice(invoiceOriginal.getId(), tableTed, invoiceOriginal);
-        dataInvoiceSource.close();
-
+        try {
+            dataInvoiceSource.insertInvoice(tableTed, invoiceNew);
+            dataInvoiceSource.updateInvoice(invoiceOriginal.getId(), tableTed, invoiceOriginal);
+        } finally {
+            dataInvoiceSource.close();
+        }
     }
 
 
@@ -72,13 +77,19 @@ public class WithOutInvoiceService {
      */
     public static boolean firstRecordInvoice(Context context, long idFak, long id) {
         String table = getTable(context, idFak);
+        if (table == null) {
+            return false;
+        }
         DataInvoiceSource dataInvoiceSource = new DataInvoiceSource(context);
         dataInvoiceSource.open();
+        InvoiceModel firstInvoice;
+        try {
+            firstInvoice = dataInvoiceSource.firstInvoiceByDate(idFak, table);
+        } finally {
+            dataInvoiceSource.close();
+        }
 
-        InvoiceModel firstInvoice = dataInvoiceSource.firstInvoiceByDate(idFak, table);
-        dataInvoiceSource.close();
-
-        return firstInvoice.getId() == id;
+        return firstInvoice != null && firstInvoice.getId() == id;
     }
 
 
@@ -92,12 +103,19 @@ public class WithOutInvoiceService {
      */
     public static boolean lastRecordInvoice(Context context, long idFak, long id) {
         String table = getTable(context, idFak);
+        if (table == null) {
+            return false;
+        }
         DataInvoiceSource dataInvoiceSource = new DataInvoiceSource(context);
         dataInvoiceSource.open();
-        InvoiceModel lastInvoice = dataInvoiceSource.lastInvoiceByDate(idFak, table);
-        dataInvoiceSource.close();
+        InvoiceModel lastInvoice;
+        try {
+            lastInvoice = dataInvoiceSource.lastInvoiceByDate(idFak, table);
+        } finally {
+            dataInvoiceSource.close();
+        }
 
-        return lastInvoice.getId() == id;
+        return lastInvoice != null && lastInvoice.getId() == id;
     }
 
 
@@ -106,13 +124,17 @@ public class WithOutInvoiceService {
      *
      * @param context kontext aplikace
      * @param idFak   long id faktury
-     * @return String název tabulky
+     * @return String název tabulky, nebo {@code null}, pokud není vybráno odběrné místo
      */
     private static String getTable(Context context, long idFak) {
+        SubscriptionPointModel subscriptionPoint = SubscriptionPoint.load(context);
+        if (subscriptionPoint == null) {
+            return null;
+        }
         if (idFak == -1L) {
-            return Objects.requireNonNull(SubscriptionPoint.load(context)).getTableTED();
+            return subscriptionPoint.getTableTED();
         } else {
-            return Objects.requireNonNull(SubscriptionPoint.load(context)).getTableFAK();
+            return subscriptionPoint.getTableFAK();
         }
     }
 
@@ -123,6 +145,9 @@ public class WithOutInvoiceService {
      * @param context kontext aplikace
      */
     public static void editLastItemInInvoice(Context context, String tableTED, String tableFAK, MonthlyReadingModel monthlyReading) {
+        if (tableTED == null || tableFAK == null) {
+            return;
+        }
 
         if (monthlyReading == null) {
             monthlyReading = new MonthlyReadingModel(0, 0, 0, 0, 0, "", 0, 0, false);
@@ -136,40 +161,46 @@ public class WithOutInvoiceService {
 
         DataInvoiceSource dataInvoiceSource = new DataInvoiceSource(context);
         dataInvoiceSource.open();
-        InvoiceModel invoice = dataInvoiceSource.lastInvoiceByDate(-1L, tableTED);
-        InvoiceModel lastInvoice = dataInvoiceSource.loadLastInvoiceByDateFromAll(tableFAK);
+        InvoiceModel invoice;
+        try {
+            invoice = dataInvoiceSource.lastInvoiceByDate(-1L, tableTED);
+            InvoiceModel lastInvoice = dataInvoiceSource.loadLastInvoiceByDateFromAll(tableFAK);
 
-        String parameters = getFirstMeters(context);
-        if (lastInvoice == null && parameters.isEmpty()) {//zobrazení chyby, pokud není žádná faktura - nelze generovat záznam
-            dataInvoiceSource.deleteAllInvoices(tableTED);
+            String parameters = getFirstMeters(context);
+            if (lastInvoice == null && parameters.isEmpty()) {//zobrazení chyby, pokud není žádná faktura - nelze generovat záznam
+                dataInvoiceSource.deleteAllInvoices(tableTED);
+                String title = context.getResources().getString(R.string.error);
+                String message = context.getResources().getString(R.string.no_invoice_records);
+                OwnAlertDialog.showDialog((FragmentActivity) context, title, message);
+                return;
+            }
+            if (invoice == null) {
+                return;
+            }
+            //koncová data z měsíčního odečtu
+            invoice.setDateTo(calendar.getTimeInMillis());
+            invoice.setVtEnd(monthlyReading.getVt());
+            invoice.setNtEnd(monthlyReading.getNt());
+
+            if (lastInvoice != null) {
+                //pokud existuje poslední faktura, načtou se její údaje a přičte se jeden den a nastaví se jako počáteční data
+                Calendar calendarLastInvoice = Calendar.getInstance();
+                calendarLastInvoice.setTimeInMillis(lastInvoice.getDateTo());
+                calendarLastInvoice.add(Calendar.DAY_OF_MONTH, 1);
+                invoice.setDateFrom(calendarLastInvoice.getTimeInMillis());
+                invoice.setVtStart(lastInvoice.getVtEnd());
+                invoice.setNtStart(lastInvoice.getNtEnd());
+            } else {
+                //pokud neexistuje žádná faktura, načte se poslední záznam z nastavení, pokud existuje
+                invoice.setDateFrom(parseParametersDate(parameters));
+                invoice.setVtStart(parseParametersVtNt(parameters)[0]);
+                invoice.setNtStart(parseParametersVtNt(parameters)[1]);
+            }
+
+            dataInvoiceSource.updateInvoice(invoice.getId(), tableTED, invoice);
+        } finally {
             dataInvoiceSource.close();
-            String title = context.getResources().getString(R.string.error);
-            String message = context.getResources().getString(R.string.no_invoice_records);
-            OwnAlertDialog.showDialog((FragmentActivity) context, title, message);
-            return;
         }
-        //koncová data z měsíčního odečtu
-        invoice.setDateTo(calendar.getTimeInMillis());
-        invoice.setVtEnd(monthlyReading.getVt());
-        invoice.setNtEnd(monthlyReading.getNt());
-
-        if (lastInvoice != null) {
-            //pokud existuje poslední faktura, načtou se její údaje a přičte se jeden den a nastaví se jako počáteční data
-            Calendar calendarLastInvoice = Calendar.getInstance();
-            calendarLastInvoice.setTimeInMillis(lastInvoice.getDateTo());
-            calendarLastInvoice.add(Calendar.DAY_OF_MONTH, 1);
-            invoice.setDateFrom(calendarLastInvoice.getTimeInMillis());
-            invoice.setVtStart(lastInvoice.getVtEnd());
-            invoice.setNtStart(lastInvoice.getNtEnd());
-        } else {
-            //pokud neexistuje žádná faktura, načte se poslední záznam z nastavení, pokud existuje
-            invoice.setDateFrom(parseParametersDate(parameters));
-            invoice.setVtStart(parseParametersVtNt(parameters)[0]);
-            invoice.setNtStart(parseParametersVtNt(parameters)[1]);
-        }
-
-        dataInvoiceSource.updateInvoice(invoice.getId(), tableTED, invoice);
-        dataInvoiceSource.close();
 
         if (invoice.getDateFrom() > monthlyReading.getDate())
             showAlertDialog(context, Errors.DATES_IS_NOT_CORRECT);
@@ -185,17 +216,22 @@ public class WithOutInvoiceService {
      * @param tableO   název tabulky s měsíčními odečty
      */
     public static void updateAllItemsInvoice(Context context, String tableTED, String tableFAK, String tableO) {
+        if (tableTED == null || tableFAK == null || tableO == null) {
+            return;
+        }
         //poslední záznam vydané faktury
         DataInvoiceSource dataInvoiceSource = new DataInvoiceSource(context);
         dataInvoiceSource.open();
-        InvoiceModel lastInvoice = dataInvoiceSource.loadLastInvoiceByDateFromAll(tableFAK);
-        if (lastInvoice == null)
-            dataInvoiceSource.deleteAllInvoices(tableTED);
-        dataInvoiceSource.close();
+        InvoiceModel lastInvoice;
+        try {
+            lastInvoice = dataInvoiceSource.loadLastInvoiceByDateFromAll(tableFAK);
+            if (lastInvoice == null)
+                dataInvoiceSource.deleteAllInvoices(tableTED);
+        } finally {
+            dataInvoiceSource.close();
+        }
         //seznam měsíčních odečtů zadaných od posledního data vydané faktury
         ArrayList<MonthlyReadingModel> monthlyReadingModels;
-        DataMonthlyReadingSource dataMonthlyReadingSource = new DataMonthlyReadingSource(context);
-        dataMonthlyReadingSource.open();
         long lastInvoiceDateTo = 0L;
         double lastInvoiceVtEnd = 0;
         double lastInvoiceNtEnd = 0;
@@ -230,8 +266,13 @@ public class WithOutInvoiceService {
         dateLastInvoice.add(Calendar.DAY_OF_MONTH, 1);
 
         //načte měsíční odečty od poslední faktury
-        monthlyReadingModels = dataMonthlyReadingSource.loadMonthlyReading(tableO, dateLastInvoice.getTimeInMillis());
-        dataMonthlyReadingSource.close();
+        DataMonthlyReadingSource dataMonthlyReadingSource = new DataMonthlyReadingSource(context);
+        dataMonthlyReadingSource.open();
+        try {
+            monthlyReadingModels = dataMonthlyReadingSource.loadMonthlyReading(tableO, dateLastInvoice.getTimeInMillis());
+        } finally {
+            dataMonthlyReadingSource.close();
+        }
 
         InvoiceModel newInvoice = null;
         long prevPriceListId = -1L;
@@ -308,10 +349,17 @@ public class WithOutInvoiceService {
      * @param context kontext aplikace
      */
     public static void deleteAllItemsInvoiceTableTED(Context context) {
+        SubscriptionPointModel subscriptionPoint = SubscriptionPoint.load(context);
+        if (subscriptionPoint == null || subscriptionPoint.getTableTED() == null) {
+            return;
+        }
         DataInvoiceSource dataInvoiceSource = new DataInvoiceSource(context);
         dataInvoiceSource.open();
-        dataInvoiceSource.deleteAllInvoices(Objects.requireNonNull(SubscriptionPoint.load(context)).getTableTED());
-        dataInvoiceSource.close();
+        try {
+            dataInvoiceSource.deleteAllInvoices(subscriptionPoint.getTableTED());
+        } finally {
+            dataInvoiceSource.close();
+        }
         showAlertDialog(context, Errors.NO_MONTHLY_RECORDS);
     }
 
@@ -322,53 +370,65 @@ public class WithOutInvoiceService {
      * @param context kontext aplikace
      */
     public static void editFirstItemInInvoice(Context context) {
-        String tableO = Objects.requireNonNull(SubscriptionPoint.load(context)).getTableO();
+        SubscriptionPointModel subscriptionPoint = SubscriptionPoint.load(context);
+        if (subscriptionPoint == null
+                || subscriptionPoint.getTableO() == null
+                || subscriptionPoint.getTableTED() == null
+                || subscriptionPoint.getTableFAK() == null) {
+            return;
+        }
+        String tableO = subscriptionPoint.getTableO();
+        String tableTED = subscriptionPoint.getTableTED();
+        String tableFAK = subscriptionPoint.getTableFAK();
         DataInvoiceSource dataInvoiceSource = new DataInvoiceSource(context);
         DataMonthlyReadingSource dataMonthlyReadingSource = new DataMonthlyReadingSource(context);
         dataInvoiceSource.open();
         dataMonthlyReadingSource.open();
-        InvoiceModel itemFirstWithoutInvoice = dataInvoiceSource.firstInvoiceByDate(-1L, Objects.requireNonNull(SubscriptionPoint.load(context)).getTableTED());
-        InvoiceModel itemLastInvoice = dataInvoiceSource.loadLastInvoiceByDateFromAll(Objects.requireNonNull(SubscriptionPoint.load(context)).getTableFAK());
-        MonthlyReadingModel monthlyReading = dataMonthlyReadingSource.loadLastMonthlyReadingByDate(tableO);
-        if (monthlyReading == null) {//pokud nejsou měsíční odečty, zobrazí se chyba a smaže se stávající období bez faktury
-            showAlertDialog(context, Errors.NO_MONTHLY_RECORDS);
-            dataInvoiceSource.deleteAllInvoices(Objects.requireNonNull(SubscriptionPoint.load(context)).getTableTED());
+        try {
+            InvoiceModel itemFirstWithoutInvoice = dataInvoiceSource.firstInvoiceByDate(-1L, tableTED);
+            InvoiceModel itemLastInvoice = dataInvoiceSource.loadLastInvoiceByDateFromAll(tableFAK);
+            MonthlyReadingModel monthlyReading = dataMonthlyReadingSource.loadLastMonthlyReadingByDate(tableO);
+            if (monthlyReading == null) {//pokud nejsou měsíční odečty, zobrazí se chyba a smaže se stávající období bez faktury
+                showAlertDialog(context, Errors.NO_MONTHLY_RECORDS);
+                dataInvoiceSource.deleteAllInvoices(tableTED);
+                return;
+            }
+
+            String parameters = getFirstMeters(context);
+
+            //pokud je prázdná poslední faktura a prázdný parametr, zobrazí se chyba a smaže se stávající období bez faktury
+            if (itemLastInvoice == null && parameters.isEmpty()) {//pokud nejsou žádné faktury, zobrazí se chyba a smaže se stávající období bez faktury
+                dataInvoiceSource.deleteAllInvoices(tableTED);
+                OwnAlertDialog.showDialog((FragmentActivity) context, context.getResources().getString(R.string.error), context.getResources().getString(R.string.no_invoice_records), null);
+                return;
+            }
+
+            if (itemFirstWithoutInvoice == null) {
+                return;
+            }
+
+            Calendar calendar = Calendar.getInstance();
+            if (itemLastInvoice != null) {//nastavení poslední faktury
+                calendar.setTimeInMillis(itemLastInvoice.getDateTo());
+                calendar.add(Calendar.DATE, 1);
+                itemFirstWithoutInvoice.setDateFrom(calendar.getTimeInMillis());
+                itemFirstWithoutInvoice.setVtStart(itemLastInvoice.getVtEnd());
+                itemFirstWithoutInvoice.setNtStart(itemLastInvoice.getNtEnd());
+            } else {//nastavení parametrů prvního odečtu
+                itemFirstWithoutInvoice.setDateFrom(Long.parseLong(parameters.split(";")[0]));
+                itemFirstWithoutInvoice.setVtStart(Double.parseDouble(parameters.split(";")[1]));
+                itemFirstWithoutInvoice.setNtStart(Double.parseDouble(parameters.split(";")[2]));
+            }
+
+            if (calendar.getTimeInMillis() > monthlyReading.getDate()) {
+                showAlertDialog(context, Errors.DATES_IS_NOT_CORRECT);
+            }
+
+            dataInvoiceSource.updateInvoice(itemFirstWithoutInvoice.getId(), tableTED, itemFirstWithoutInvoice);
+        } finally {
             dataMonthlyReadingSource.close();
             dataInvoiceSource.close();
-            return;
         }
-
-        String parameters = getFirstMeters(context);
-
-        //pokud je prázdná poslední faktura a prázdný parametr, zobrazí se chyba a smaže se stávající období bez faktury
-        if (itemLastInvoice == null && parameters.isEmpty()) {//pokud nejsou žádné faktury, zobrazí se chyba a smaže se stávající období bez faktury
-            dataInvoiceSource.deleteAllInvoices(Objects.requireNonNull(SubscriptionPoint.load(context)).getTableTED());
-            dataMonthlyReadingSource.close();
-            dataInvoiceSource.close();
-            OwnAlertDialog.showDialog((FragmentActivity) context, context.getResources().getString(R.string.error), context.getResources().getString(R.string.no_invoice_records), null);
-            return;
-        }
-
-        Calendar calendar = Calendar.getInstance();
-        if (itemLastInvoice != null) {//nastavení poslední faktury
-            calendar.setTimeInMillis(itemLastInvoice.getDateTo());
-            calendar.add(Calendar.DATE, 1);
-            itemFirstWithoutInvoice.setDateFrom(calendar.getTimeInMillis());
-            itemFirstWithoutInvoice.setVtStart(itemLastInvoice.getVtEnd());
-            itemFirstWithoutInvoice.setNtStart(itemLastInvoice.getNtEnd());
-        } else {//nastavení parametrů prvního odečtu
-            itemFirstWithoutInvoice.setDateFrom(Long.parseLong(parameters.split(";")[0]));
-            itemFirstWithoutInvoice.setVtStart(Double.parseDouble(parameters.split(";")[1]));
-            itemFirstWithoutInvoice.setNtStart(Double.parseDouble(parameters.split(";")[2]));
-        }
-
-        if (calendar.getTimeInMillis() > monthlyReading.getDate()) {
-            showAlertDialog(context, Errors.DATES_IS_NOT_CORRECT);
-        }
-
-        dataInvoiceSource.updateInvoice(itemFirstWithoutInvoice.getId(), Objects.requireNonNull(SubscriptionPoint.load(context)).getTableTED(), itemFirstWithoutInvoice);
-        dataMonthlyReadingSource.close();
-        dataInvoiceSource.close();
     }
 
 
@@ -399,12 +459,18 @@ public class WithOutInvoiceService {
      * @return String parametry
      */
     private static String getFirstMeters(Context context) {
-        long idSubscription = Objects.requireNonNull(SubscriptionPoint.load(context)).getId();
+        SubscriptionPointModel subscriptionPoint = SubscriptionPoint.load(context);
+        if (subscriptionPoint == null) {
+            return "";
+        }
+        long idSubscription = subscriptionPoint.getId();
         DataSettingsSource dataSettingsSource = new DataSettingsSource(context);
         dataSettingsSource.open();
-        String parameters = dataSettingsSource.loadFirstMeters(idSubscription);
-        dataSettingsSource.close();
-        return parameters;
+        try {
+            return dataSettingsSource.loadFirstMeters(idSubscription);
+        } finally {
+            dataSettingsSource.close();
+        }
     }
 
 

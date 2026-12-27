@@ -1,5 +1,14 @@
 [
   {
+    "version": 168,
+    "date": "27.12.2026",
+    "changes": [
+      "<b>Opravy:</b>",
+      "Opraven pád aplikace při přepínání mezi seznamovým a grafickým zobrazením časů HDO, pokud ještě není vytvořeno nebo vybráno odběrné místo.",
+      "Zvýšena stabilita napříč moduly HDO, měsíčních odečtů, faktur a zálohových plateb – bezpečnější ošetření situací bez vybraného odběrného místa."
+    ]
+  },
+  {
     "version": 167,
     "date": "20.12.2026",
     "changes": [

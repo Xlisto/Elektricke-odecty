@@ -3,9 +3,8 @@ package cz.xlisto.elektrodroid.utils;
 
 import android.app.Activity;
 
-import java.util.Objects;
-
 import cz.xlisto.elektrodroid.MainActivity;
+import cz.xlisto.elektrodroid.models.SubscriptionPointModel;
 
 
 /**
@@ -23,7 +22,8 @@ public class MainActivityHelper {
      */
     public static void updateToolbarAndLoadData(Activity activity) {
         if (activity instanceof MainActivity mainActivity) {
-            mainActivity.setToolbarSubtitle(Objects.requireNonNull(SubscriptionPoint.load(activity)).getName());
+            SubscriptionPointModel subscriptionPoint = SubscriptionPoint.load(activity);
+            mainActivity.setToolbarSubtitle(subscriptionPoint != null ? subscriptionPoint.getName() : "");
         }
     }
 

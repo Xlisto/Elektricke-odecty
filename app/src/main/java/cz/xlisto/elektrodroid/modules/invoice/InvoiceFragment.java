@@ -464,14 +464,24 @@ public class InvoiceFragment extends Fragment implements OnPaddingChangeListener
      * Načte záznamy ve faktuře
      */
     private void loadInvoice() {
+        subscriptionPoint = SubscriptionPoint.load(requireActivity());
+        if (subscriptionPoint == null) {
+            invoices = new ArrayList<>();
+            poze = null;
+            totalPrice = null;
+            discountWithTax = 0.0;
+            return;
+        }
         DataInvoiceSource dataInvoiceSource = new DataInvoiceSource(requireActivity());
         dataInvoiceSource.open();
-        subscriptionPoint = SubscriptionPoint.load(requireActivity());
-        //zkontroluje zda existuje záznam v tabulce NOW, pokud ne, vytvoří prázdný záznam
-        checkInvoiceItem(dataInvoiceSource);
-        invoices = dataInvoiceSource.loadInvoices(idFak, table);
-        discountWithTax = dataInvoiceSource.sumDiscountWithTax(idFak, tablePAY);
-        dataInvoiceSource.close();
+        try {
+            //zkontroluje zda existuje záznam v tabulce NOW, pokud ne, vytvoří prázdný záznam
+            checkInvoiceItem(dataInvoiceSource);
+            invoices = dataInvoiceSource.loadInvoices(idFak, table);
+            discountWithTax = dataInvoiceSource.sumDiscountWithTax(idFak, tablePAY);
+        } finally {
+            dataInvoiceSource.close();
+        }
         poze = Calculation.getPoze(invoices, subscriptionPoint.getCountPhaze(), subscriptionPoint.getPhaze(), requireActivity());
         totalPrice = calculationTotalInvoice(invoices, subscriptionPoint, poze);
         PaymentModel.getDiscountDPHText(discountWithTax, tvDiscount);
@@ -484,28 +494,38 @@ public class InvoiceFragment extends Fragment implements OnPaddingChangeListener
      * Vytvoří novou fakturu z vybraných záznamů v období bez faktury
      */
     private void createInvoice(String number) {
+        if (subscriptionPoint == null || invoices == null) {
+            return;
+        }
         //vytvoří nový záznam v seznamu faktur
         DataInvoiceSource dataInvoiceSource = new DataInvoiceSource(requireContext());
         DataSubscriptionPointSource dataSubscriptionPointSource = new DataSubscriptionPointSource(requireActivity());
         dataInvoiceSource.open();
         dataSubscriptionPointSource.open();
-        long idFak = dataInvoiceSource.insertInvoiceList(number, subscriptionPoint.getId());
-        for (int i = 0; i < invoices.size(); i++) {
-            InvoiceModel invoice = invoices.get(i);
-            if (invoice.isSelected()) {
-                invoice.setIdInvoice(idFak);
-                dataInvoiceSource.insertInvoice(tableFAK, invoice);
-                dataInvoiceSource.deleteInvoice(tableNOW, invoice.getId());
-                dataSubscriptionPointSource.changeInvoicePayment(idFak, tablePAY, invoice);
+        try {
+            long idFak = dataInvoiceSource.insertInvoiceList(number, subscriptionPoint.getId());
+            for (int i = 0; i < invoices.size(); i++) {
+                InvoiceModel invoice = invoices.get(i);
+                if (invoice.isSelected()) {
+                    invoice.setIdInvoice(idFak);
+                    dataInvoiceSource.insertInvoice(tableFAK, invoice);
+                    dataInvoiceSource.deleteInvoice(tableNOW, invoice.getId());
+                    dataSubscriptionPointSource.changeInvoicePayment(idFak, tablePAY, invoice);
+                }
             }
+            checkInvoiceItem(dataInvoiceSource);
+        } finally {
+            dataInvoiceSource.close();
+            dataSubscriptionPointSource.close();
         }
-        checkInvoiceItem(dataInvoiceSource);
-        dataInvoiceSource.close();
-        dataSubscriptionPointSource.close();
         DataMonthlyReadingSource dataMonthlyReadingSource = new DataMonthlyReadingSource(requireContext());
         dataMonthlyReadingSource.open();
-        MonthlyReadingModel monthlyReading = dataMonthlyReadingSource.loadLastMonthlyReadingByDate(tableRead);
-        dataMonthlyReadingSource.close();
+        MonthlyReadingModel monthlyReading;
+        try {
+            monthlyReading = dataMonthlyReadingSource.loadLastMonthlyReadingByDate(tableRead);
+        } finally {
+            dataMonthlyReadingSource.close();
+        }
         WithOutInvoiceService.editFirstItemInInvoice(requireContext());
         WithOutInvoiceService.editLastItemInInvoice(requireContext(), tableNOW, tableFAK, monthlyReading);
         onResume();
@@ -530,6 +550,10 @@ public class InvoiceFragment extends Fragment implements OnPaddingChangeListener
      * Nastaví na RecyclerView adaptér, zajistí animaci při vytváření
      */
     public void setRecyclerView() {
+        if (subscriptionPoint == null || poze == null || invoices == null) {
+            rv.setAdapter(null);
+            return;
+        }
         rv.setHasFixedSize(true);
         rv.setLayoutManager(new LinearLayoutManager(requireActivity()));
         DefaultItemAnimator itemAnimator = new DefaultItemAnimator();

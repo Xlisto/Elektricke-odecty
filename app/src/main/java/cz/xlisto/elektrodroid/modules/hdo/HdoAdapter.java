@@ -496,18 +496,25 @@ public class HdoAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     @SuppressLint("NotifyDataSetChanged")
     private void deleteHdo() {
         SubscriptionPointModel subscriptionPointModel = SubscriptionPoint.load(recyclerView.getContext());
+        if (subscriptionPointModel == null || subscriptionPointModel.getTableHDO() == null) {
+            return;
+        }
         DataHdoSource dataHdoSource = new DataHdoSource(recyclerView.getContext());
         dataHdoSource.open();
-        assert subscriptionPointModel != null;
-        dataHdoSource.deleteHdo(selectedId, subscriptionPointModel.getTableHDO());
-        dataHdoSource.close();
-        items.remove(selectedPosition);
-        if (isGraphicMode) {
-            this.graphicGroups = HdoGraphicGroupModel.buildGraphicGroups(items);
-            notifyDataSetChanged();
-        } else {
-            notifyItemRemoved(selectedPosition);
-            notifyItemRangeChanged(selectedPosition, items.size());
+        try {
+            dataHdoSource.deleteHdo(selectedId, subscriptionPointModel.getTableHDO());
+        } finally {
+            dataHdoSource.close();
+        }
+        if (selectedPosition >= 0 && selectedPosition < items.size()) {
+            items.remove(selectedPosition);
+            if (isGraphicMode) {
+                this.graphicGroups = HdoGraphicGroupModel.buildGraphicGroups(items);
+                notifyDataSetChanged();
+            } else {
+                notifyItemRemoved(selectedPosition);
+                notifyItemRangeChanged(selectedPosition, items.size());
+            }
         }
         selectedPosition = -1;
         showButtons = -1;

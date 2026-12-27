@@ -403,6 +403,12 @@ public abstract class MonthlyReadingAddEditFragmentAbstract extends Fragment imp
      * @param lastMonthlyReading - poslední záznam měsíčního odečtu podle data
      */
     void updateItemInvoice(MonthlyReadingModel lastMonthlyReading) {
+        if (subscriptionPoint == null) {
+            subscriptionPoint = SubscriptionPoint.load(requireActivity());
+            if (subscriptionPoint == null) {
+                return;
+            }
+        }
         ShPInvoice shPInvoice = new ShPInvoice(requireActivity());
         if (shPInvoice.get(ShPInvoice.AUTO_GENERATE_INVOICE, true))
             WithOutInvoiceService.updateAllItemsInvoice(requireActivity(), subscriptionPoint.getTableTED(), subscriptionPoint.getTableFAK(), subscriptionPoint.getTableO());
@@ -444,11 +450,19 @@ public abstract class MonthlyReadingAddEditFragmentAbstract extends Fragment imp
      * @return int Počet záznamů měsíčního odečtu
      */
     int getCountMonthlyReading() {
+        if (subscriptionPoint == null) {
+            subscriptionPoint = SubscriptionPoint.load(requireContext());
+            if (subscriptionPoint == null) {
+                return 0;
+            }
+        }
         DataMonthlyReadingSource dataMonthlyReadingSource = new DataMonthlyReadingSource(requireContext());
         dataMonthlyReadingSource.open();
-        int countMonthlyReading = dataMonthlyReadingSource.getCount(subscriptionPoint.getTableO());
-        dataMonthlyReadingSource.close();
-        return countMonthlyReading;
+        try {
+            return dataMonthlyReadingSource.getCount(subscriptionPoint.getTableO());
+        } finally {
+            dataMonthlyReadingSource.close();
+        }
     }
 
 

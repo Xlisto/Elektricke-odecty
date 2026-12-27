@@ -26,7 +26,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 
 import java.util.ArrayList;
-import java.util.Objects;
 
 import cz.xlisto.elektrodroid.R;
 import cz.xlisto.elektrodroid.databaze.DataInvoiceSource;
@@ -165,9 +164,10 @@ public class InvoiceListFragment extends Fragment implements OnPaddingChangeList
         getParentFragmentManager().setFragmentResultListener(SetDefaultMetersDialogFragment.FLAG_RESULT_DIALOG_FRAGMENT, this,
                 (requestKey, bundle) -> {
                     invoiceListViewModel.setShovedDialog(false);
-                    if (SubscriptionPoint.load(requireActivity()) == null || bundle.isEmpty())
+                    SubscriptionPointModel currentPoint = SubscriptionPoint.load(requireActivity());
+                    if (currentPoint == null || bundle.isEmpty())
                         return;
-                    long idSubscriptionPoint = Objects.requireNonNull(SubscriptionPoint.load(requireActivity())).getId();
+                    long idSubscriptionPoint = currentPoint.getId();
                     String result = bundle.getString(SetDefaultMetersDialogFragment.RESULT);
                     DataSettingsSource dataSettingsSource = new DataSettingsSource(requireContext());
                     dataSettingsSource.open();
@@ -369,6 +369,9 @@ public class InvoiceListFragment extends Fragment implements OnPaddingChangeList
      * Zobrazí fragment pro přidání faktury
      */
     private void showAddInvoiceDialog() {
+        if (idSubscriptionPoint <= 0) {
+            return;
+        }
         InvoiceListAddDialogFragment invoiceAddDialogFragment = InvoiceListAddDialogFragment.newInstance(idSubscriptionPoint);
         String TAG = "InvoiceFragment";
         invoiceAddDialogFragment.show(requireActivity().getSupportFragmentManager(), TAG);
@@ -379,10 +382,17 @@ public class InvoiceListFragment extends Fragment implements OnPaddingChangeList
      * Zobrazí dialogové okno pro nastavení výchozích stavů měřičů
      */
     private void showAddFirstMetersDialog() {
+        if (idSubscriptionPoint <= 0) {
+            return;
+        }
         DataSettingsSource dataSettingsSource = new DataSettingsSource(requireContext());
         dataSettingsSource.open();
-        String firstMeter = dataSettingsSource.loadFirstMeters(idSubscriptionPoint);
-        dataSettingsSource.close();
+        String firstMeter;
+        try {
+            firstMeter = dataSettingsSource.loadFirstMeters(idSubscriptionPoint);
+        } finally {
+            dataSettingsSource.close();
+        }
         Log.w("FirstMeter", firstMeter);
         invoiceListViewModel.setShovedDialog(true);
         SetDefaultMetersDialogFragment.newInstance(firstMeter).show(requireActivity().getSupportFragmentManager(), SetDefaultMetersDialogFragment.class.getName());

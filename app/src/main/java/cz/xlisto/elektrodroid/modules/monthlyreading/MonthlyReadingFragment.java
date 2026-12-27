@@ -145,7 +145,7 @@ public class MonthlyReadingFragment extends Fragment implements OnPaddingChangeL
         //posluchač potvrzení smazání záznamu
         requireActivity().getSupportFragmentManager().setFragmentResultListener(MonthlyReadingAdapter.FLAG_DELETE_MONTHLY_READING, this,
                 (requestKey, result) -> {
-                    if (result.getBoolean(YesNoDialogFragment.RESULT)) {
+                    if (result.getBoolean(YesNoDialogFragment.RESULT) && monthlyReadingAdapter != null) {
                         monthlyReadingAdapter.deleteMonthlyReading(requireContext());
                         idCurrentlyReading = -1L;
                         idPreviousReading = -1L;
@@ -663,6 +663,9 @@ public class MonthlyReadingFragment extends Fragment implements OnPaddingChangeL
      * Zobrazí fragment pro přidání měsíčního odečtu.
      */
     private void addMonthlyReading() {
+        if (subscriptionPoint == null) {
+            return;
+        }
         MonthlyReadingAddFragment monthlyReadingAddFragment = MonthlyReadingAddFragment
                 .newInstance(subscriptionPoint.getTableO(), subscriptionPoint.getTablePLATBY());
         FragmentChange.replace(requireActivity(), monthlyReadingAddFragment, MOVE, true);

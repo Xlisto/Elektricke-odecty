@@ -98,6 +98,7 @@ public class HdoFragment extends Fragment implements OnPaddingChangeListener {
     private FloatingActionButton fab;
     private MenuItem addMenuItem;
     private Menu hdoMenu;
+    private boolean isUpdatingViewToggle = false;
 
     //překreslení gui
     private final Runnable timerTick = this::setTime;
@@ -206,11 +207,16 @@ public class HdoFragment extends Fragment implements OnPaddingChangeListener {
         hdoViewToggleGroup = view.findViewById(R.id.hdoViewToggleGroup);
         ShPHdo shPHdo = new ShPHdo(requireContext());
         if (hdoViewToggleGroup != null) {
-            hdoViewToggleGroup.check(shPHdo.isGraphicMode()
-                    ? R.id.btnHdoGraphicView
-                    : R.id.btnHdoListView);
+            isUpdatingViewToggle = true;
+            try {
+                hdoViewToggleGroup.check(shPHdo.isGraphicMode()
+                        ? R.id.btnHdoGraphicView
+                        : R.id.btnHdoListView);
+            } finally {
+                isUpdatingViewToggle = false;
+            }
             hdoViewToggleGroup.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
-                if (!isChecked) return;
+                if (!isChecked || isUpdatingViewToggle) return;
                 setHdoViewMode(checkedId == R.id.btnHdoGraphicView);
             });
         }
@@ -234,8 +240,14 @@ public class HdoFragment extends Fragment implements OnPaddingChangeListener {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 ShPHdo shPHdo = new ShPHdo(requireContext());
-                if (!shPHdo.isGraphicMode()) {
-                    loadData(spReleSettings.getAdapter().getItem(position).toString());
+                if (!shPHdo.isGraphicMode()
+                        && spReleSettings.getAdapter() != null
+                        && position >= 0
+                        && position < spReleSettings.getAdapter().getCount()) {
+                    Object selectedItem = spReleSettings.getAdapter().getItem(position);
+                    if (selectedItem != null) {
+                        loadData(selectedItem.toString());
+                    }
                 }
             }
 
@@ -289,11 +301,25 @@ public class HdoFragment extends Fragment implements OnPaddingChangeListener {
         super.onResume();
         UIHelper.showButtons(null, fab, addMenuItem, requireActivity(), true);
         subscriptionPoint = SubscriptionPoint.load(requireActivity());
-        if (subscriptionPoint != null)
+        if (subscriptionPoint != null) {
             idSubscriptionPoint = subscriptionPoint.getId();
-        else {
+            if (imageViewIconNT != null) {
+                imageViewIconNT.setVisibility(View.VISIBLE);
+            }
+        } else {
             idSubscriptionPoint = -1L;
-            imageViewIconNT.setVisibility(View.GONE);
+            endTimer();
+            if (imageViewIconNT != null) {
+                imageViewIconNT.setVisibility(View.GONE);
+            }
+            if (llRelaysStatusContainer != null) {
+                llRelaysStatusContainer.removeAllViews();
+                llRelaysStatusContainer.setVisibility(View.GONE);
+            }
+            showAlert();
+            loadReles();
+            loadData(null);
+            updateRecyclerViewPadding();
             return;
         }
         updateRecyclerViewPadding();
@@ -581,20 +607,36 @@ public class HdoFragment extends Fragment implements OnPaddingChangeListener {
      * @param rele Název relé pro filtrování, nebo {@code null} pro zobrazení všech
      */
     private void loadData(String rele) {
-        DataHdoSource dataHdoSource = new DataHdoSource(requireActivity());
+        if (!isAdded()) return;
         hdoModels.clear();
+        if (subscriptionPoint == null || subscriptionPoint.getTableHDO() == null) {
+            setAdapter();
+            if (tvDateHdo != null) {
+                tvDateHdo.setVisibility(View.GONE);
+                tvDateHdo.setText("");
+            }
+            updateCardHdoFilterVisibility();
+            return;
+        }
+        DataHdoSource dataHdoSource = new DataHdoSource(requireActivity());
         dataHdoSource.open();
-        if (rele != null)
-            hdoModels = dataHdoSource.loadHdo(subscriptionPoint.getTableHDO(), null, rele);
-        else
-            hdoModels = dataHdoSource.loadHdo(subscriptionPoint.getTableHDO());
-        dataHdoSource.close();
+        try {
+            if (rele != null)
+                hdoModels = dataHdoSource.loadHdo(subscriptionPoint.getTableHDO(), null, rele);
+            else
+                hdoModels = dataHdoSource.loadHdo(subscriptionPoint.getTableHDO());
+        } finally {
+            dataHdoSource.close();
+        }
         String date = "";
         String distributionArea = "";
         if (!hdoModels.isEmpty()) {
-            distributionArea = hdoModels.get(0).getDistributionArea();
+            String area = hdoModels.get(0).getDistributionArea();
+            distributionArea = area != null ? area : "";
             String dateFrom = hdoModels.get(0).getDateFrom();
             String dateUntil = hdoModels.get(hdoModels.size() - 1).getDateUntil();
+            if (dateFrom == null) dateFrom = "";
+            if (dateUntil == null) dateUntil = "";
             if (dateFrom.equals(dateUntil)) {
                 date = dateFrom;
             } else {
@@ -602,24 +644,33 @@ public class HdoFragment extends Fragment implements OnPaddingChangeListener {
             }
         }
         setAdapter();
-        if (distributionArea.isEmpty() || date.trim().isEmpty()) {
-            tvDateHdo.setVisibility(View.GONE);
-            tvDateHdo.setText("");
-        } else {
-            tvDateHdo.setVisibility(View.VISIBLE);
-            tvDateHdo.setText(date);
+        if (tvDateHdo != null) {
+            if (distributionArea.isEmpty() || date.trim().isEmpty()) {
+                tvDateHdo.setVisibility(View.GONE);
+                tvDateHdo.setText("");
+            } else {
+                tvDateHdo.setVisibility(View.VISIBLE);
+                tvDateHdo.setText(date);
+            }
         }
         updateCardHdoFilterVisibility();
     }
 
 
     private void setHdoViewMode(boolean isGraphic) {
+        if (!isAdded()) return;
         new ShPHdo(requireContext()).setGraphicMode(isGraphic);
 
         if (hdoViewToggleGroup != null) {
-            hdoViewToggleGroup.check(isGraphic
-                    ? R.id.btnHdoGraphicView
-                    : R.id.btnHdoListView);
+            int targetId = isGraphic ? R.id.btnHdoGraphicView : R.id.btnHdoListView;
+            if (hdoViewToggleGroup.getCheckedButtonId() != targetId) {
+                isUpdatingViewToggle = true;
+                try {
+                    hdoViewToggleGroup.check(targetId);
+                } finally {
+                    isUpdatingViewToggle = false;
+                }
+            }
         }
 
         if (isGraphic) {
@@ -662,16 +713,31 @@ public class HdoFragment extends Fragment implements OnPaddingChangeListener {
      * Umožňuje uživateli filtrovat HDO časy podle vybraného relé.
      */
     private void loadReles() {
+        if (!isAdded()) return;
+        if (subscriptionPoint == null || subscriptionPoint.getTableHDO() == null) {
+            if (spReleSettings != null) {
+                spReleSettings.setAdapter(null);
+                spReleSettings.setVisibility(View.GONE);
+            }
+            updateCardHdoFilterVisibility();
+            return;
+        }
         DataHdoSource dataHdoSource = new DataHdoSource(requireActivity());
         dataHdoSource.open();
-        ArrayList<String> reles = dataHdoSource.getReles(subscriptionPoint.getTableHDO());
-        dataHdoSource.close();
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(requireActivity(), android.R.layout.simple_spinner_dropdown_item, reles);
-        spReleSettings.setAdapter(adapter);
-        if (reles.size() > 1)
-            spReleSettings.setVisibility(View.VISIBLE);
-        else
-            spReleSettings.setVisibility(View.GONE);
+        ArrayList<String> reles;
+        try {
+            reles = dataHdoSource.getReles(subscriptionPoint.getTableHDO());
+        } finally {
+            dataHdoSource.close();
+        }
+        if (spReleSettings != null) {
+            ArrayAdapter<String> adapter = new ArrayAdapter<>(requireActivity(), android.R.layout.simple_spinner_dropdown_item, reles);
+            spReleSettings.setAdapter(adapter);
+            if (reles.size() > 1)
+                spReleSettings.setVisibility(View.VISIBLE);
+            else
+                spReleSettings.setVisibility(View.GONE);
+        }
         updateCardHdoFilterVisibility();
     }
 
@@ -747,7 +813,9 @@ public class HdoFragment extends Fragment implements OnPaddingChangeListener {
      * Zavolá metodu v adapteru pro odstranění vybraného HDO záznamu z databáze.
      */
     private void deleteHdo() {
-        hdoAdapter.deleteItem();
+        if (hdoAdapter != null) {
+            hdoAdapter.deleteItem();
+        }
     }
 
 

@@ -34,10 +34,10 @@ import cz.xlisto.elektrodroid.modules.settings.SettingsFragment;
 import cz.xlisto.elektrodroid.dialogs.YesNoDialogFragment;
 import cz.xlisto.elektrodroid.models.PaymentModel;
 import cz.xlisto.elektrodroid.models.SubscriptionPointModel;
-import cz.xlisto.elektrodroid.shp.ShPSubscriptionPoint;
 import cz.xlisto.elektrodroid.MainActivity;
 import cz.xlisto.elektrodroid.ui.OnPaddingChangeListener;
 import cz.xlisto.elektrodroid.utils.FragmentChange;
+import cz.xlisto.elektrodroid.utils.SubscriptionPoint;
 import cz.xlisto.elektrodroid.utils.UIHelper;
 
 
@@ -54,7 +54,7 @@ public class PaymentFragment extends Fragment implements OnPaddingChangeListener
     private int position;
     private RecyclerView rv;
     private TextView tvTotal, tvDiscount;
-    private ArrayList<PaymentModel> payments;
+    private ArrayList<PaymentModel> payments = new ArrayList<>();
     private PaymentAdapter paymentAdapter;
     private FloatingActionButton fab;
     private MenuItem addMenuItem;
@@ -73,15 +73,10 @@ public class PaymentFragment extends Fragment implements OnPaddingChangeListener
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        ShPSubscriptionPoint shPSubscriptionPoint = new ShPSubscriptionPoint(getActivity());
-        long idSubscriptionPoint = shPSubscriptionPoint.get(ShPSubscriptionPoint.ID_SUBSCRIPTION_POINT_LONG, -1L);
-        DataSubscriptionPointSource dataSubscriptionPointSource = new DataSubscriptionPointSource(getActivity());
-        dataSubscriptionPointSource.open();
-        SubscriptionPointModel subscriptionPoint = dataSubscriptionPointSource.loadSubscriptionPoint(idSubscriptionPoint);
+        SubscriptionPointModel subscriptionPoint = SubscriptionPoint.load(requireActivity());
         if (subscriptionPoint != null) {
             table = subscriptionPoint.getTablePLATBY();
         }
-        dataSubscriptionPointSource.close();
         if (getArguments() != null) {
             idFak = getArguments().getLong(ID_FAK);
             position = getArguments().getInt(POSITION);
@@ -150,15 +145,18 @@ public class PaymentFragment extends Fragment implements OnPaddingChangeListener
                     long idPayment = result.getLong(PaymentChangeInvoiceDialogFragment.ARG_ID_PAYMENT);
                     long previousIdInvoice = result.getLong(PaymentChangeInvoiceDialogFragment.ARG_PREVIOUS_ID_INVOICE);
                     boolean resultChangeInvoice = result.getBoolean(PaymentChangeInvoiceDialogFragment.ARG_RESULT);
-                    if (resultChangeInvoice) {
+                    if (resultChangeInvoice && table != null) {
                         DataSubscriptionPointSource dataSubscriptionPointSource = new DataSubscriptionPointSource(requireActivity());
                         dataSubscriptionPointSource.open();
-                        dataSubscriptionPointSource.changeInvoicePayment(selectedIdInvoiceNew, table, idPayment);
-                        dataSubscriptionPointSource.close();
+                        try {
+                            dataSubscriptionPointSource.changeInvoicePayment(selectedIdInvoiceNew, table, idPayment);
+                        } finally {
+                            dataSubscriptionPointSource.close();
+                        }
                     }
                     loadPayments();
                     setTotal();
-                    if (selectedIdInvoiceNew != previousIdInvoice) {
+                    if (selectedIdInvoiceNew != previousIdInvoice && paymentAdapter != null) {
                         //paymentAdapter.notifyItemRemoved(paymentAdapter.getSelectedPosition());
                         paymentAdapter.deleteItem();
                         PaymentAdapter.resetShowButtons();
@@ -236,10 +234,17 @@ public class PaymentFragment extends Fragment implements OnPaddingChangeListener
      * Načte seznam plateb a seznam faktur
      */
     private void loadPayments() {
+        if (table == null) {
+            payments = new ArrayList<>();
+            return;
+        }
         DataSubscriptionPointSource dataSubscriptionPointSource = new DataSubscriptionPointSource(requireActivity());
         dataSubscriptionPointSource.open();
-        payments = dataSubscriptionPointSource.loadPayments(idFak, table);
-        dataSubscriptionPointSource.close();
+        try {
+            payments = dataSubscriptionPointSource.loadPayments(idFak, table);
+        } finally {
+            dataSubscriptionPointSource.close();
+        }
     }
 
 
@@ -247,6 +252,10 @@ public class PaymentFragment extends Fragment implements OnPaddingChangeListener
      * Nastaví recyclerview se seznamem plateb
      */
     private void setRecyclerView() {
+        if (table == null) {
+            rv.setAdapter(null);
+            return;
+        }
         paymentAdapter = new PaymentAdapter(payments, rv, table);
         rv.setHasFixedSize(true);
         rv.setAdapter(paymentAdapter);
@@ -270,11 +279,21 @@ public class PaymentFragment extends Fragment implements OnPaddingChangeListener
      * Nastaví formátovaný celkový součet na TextView
      */
     private void setTotal() {
+        if (table == null) {
+            PaymentModel.getDiscountDPHText(0.0, tvDiscount);
+            tvTotal.setText(getResources().getString(R.string.sum, 0.0));
+            return;
+        }
         DataInvoiceSource dataInvoiceSource = new DataInvoiceSource(getContext());
         dataInvoiceSource.open();
-        double discountPayment = dataInvoiceSource.sumDiscountWithTax(idFak, table);
-        double total = dataInvoiceSource.sumPayment(idFak, table);
-        dataInvoiceSource.close();
+        double discountPayment;
+        double total;
+        try {
+            discountPayment = dataInvoiceSource.sumDiscountWithTax(idFak, table);
+            total = dataInvoiceSource.sumPayment(idFak, table);
+        } finally {
+            dataInvoiceSource.close();
+        }
         Log.w(TAG, "setTotal: " + discountPayment + " " + total);
         PaymentModel.getDiscountDPHText(discountPayment, tvDiscount);
         tvTotal.setText(getResources().getString(R.string.sum, total));
@@ -285,6 +304,9 @@ public class PaymentFragment extends Fragment implements OnPaddingChangeListener
      * Zobrazí dialogové okno pro přidání platby
      */
     private void showAddPaymentDialog() {
+        if (table == null) {
+            return;
+        }
         FragmentChange.replace(requireActivity(), PaymentAddFragment.newInstance(idFak, table), FragmentChange.Transaction.MOVE, true);
     }
 

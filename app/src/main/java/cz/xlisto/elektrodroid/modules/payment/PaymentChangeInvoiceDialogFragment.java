@@ -38,7 +38,7 @@ public class PaymentChangeInvoiceDialogFragment extends DialogFragment {
     public static final String ARG_SELECTED_POSITION = "position";
     public static final String ARG_RESULT = "result";
     public static final String FLAG_PAYMENT_ADAPTER_CHANGE_INVOICE = "flagPaymentAdapterChangeInvoice";
-    private ArrayList<InvoiceListModel> invoices;
+    private ArrayList<InvoiceListModel> invoices = new ArrayList<>();
     private long selectedIdInvoice;
     private long idPayment, idInvoicePrevious;
     private int selectedPosition;
