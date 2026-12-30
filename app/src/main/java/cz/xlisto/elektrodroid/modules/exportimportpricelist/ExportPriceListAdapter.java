@@ -9,13 +9,13 @@ import android.widget.RelativeLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.fragment.app.FragmentActivity;
+
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
 
 import cz.xlisto.elektrodroid.R;
-import cz.xlisto.elektrodroid.dialogs.YesNoDialogFragment;
+
 import cz.xlisto.elektrodroid.models.PriceListSumModel;
 import cz.xlisto.elektrodroid.ownview.ViewHelper;
 
@@ -28,7 +28,16 @@ public class ExportPriceListAdapter extends RecyclerView.Adapter<ExportPriceList
     public static final String FLAG_DIALOG_FRAGMENT_EXPORT_REWRITE = "backupDialogFragmentExportRewrite";
     private final Context context;
     private final ArrayList<PriceListSumModel> priceListSumModels;
-    private PriceListSumModel selectedPriceListSumModel;
+
+
+    interface Listener {
+
+        void select(PriceListSumModel item);
+
+    }
+
+
+    private final Listener listener;
 
 
     public static class MyViewHolder extends RecyclerView.ViewHolder {
@@ -47,7 +56,8 @@ public class ExportPriceListAdapter extends RecyclerView.Adapter<ExportPriceList
     }
 
 
-    public ExportPriceListAdapter(Context context, ArrayList<PriceListSumModel> priceListSumModels) {
+    public ExportPriceListAdapter(Context context, ArrayList<PriceListSumModel> priceListSumModels, Listener listener) {
+        this.listener = listener;
         this.context = context;
         this.priceListSumModels = priceListSumModels;
     }
@@ -69,20 +79,7 @@ public class ExportPriceListAdapter extends RecyclerView.Adapter<ExportPriceList
         holder.tvDate.setText(context.getResources().getString(R.string.validity, ViewHelper.convertLongToDate(priceListSumModel.datum())));
         holder.tvFirma.setText(priceListSumModel.firma());
 
-        holder.rl.setOnClickListener(v -> {
-            selectedPriceListSumModel = priceListSumModel;
-            YesNoDialogFragment yesNoDialogFragment = YesNoDialogFragment.newInstance(
-                    context.getResources().getString(R.string.export_price_list_title),
-                    FLAG_DIALOG_FRAGMENT_EXPORT,
-                    context.getResources().getQuantityString(
-                            R.plurals.export_price_list_title_message,
-                            priceListSumModel.count(),
-                            priceListSumModel.rada(),
-                            priceListSumModel.count()
-                    )
-            );
-            yesNoDialogFragment.show(((FragmentActivity) context).getSupportFragmentManager(), YesNoDialogFragment.TAG);
-        });
+        holder.rl.setOnClickListener(v -> listener.select(priceListSumModel));
     }
 
 
@@ -92,14 +89,5 @@ public class ExportPriceListAdapter extends RecyclerView.Adapter<ExportPriceList
             return 0;
         }
         return priceListSumModels.size();
-    }
-
-
-    /**
-     * Vrátí vybraný ceník
-     * @return vybraný ceník
-     */
-    public PriceListSumModel getSelectedPriceListSumModel() {
-        return selectedPriceListSumModel;
     }
 }

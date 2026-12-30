@@ -51,8 +51,8 @@ import cz.xlisto.elektrodroid.utils.JSONPriceList;
 public class ExportPriceListFragment extends Fragment implements OnPaddingChangeListener {
 
     private RecyclerView recyclerView;
-    private ExportPriceListAdapter exportPriceListAdapter;
-    private String fileName, json;
+    private PriceListSumModel pending;
+    private String overwriteName, overwriteFolder;
 
 
     /**
@@ -80,6 +80,27 @@ public class ExportPriceListFragment extends Fragment implements OnPaddingChange
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null && savedInstanceState.containsKey("export.date")) {
+            pending = new PriceListSumModel(savedInstanceState.getString("export.series"),
+                    savedInstanceState.getString("export.area"), savedInstanceState.getLong("export.date"),
+                    savedInstanceState.getString("export.company"), savedInstanceState.getInt("export.count"));
+            overwriteName = savedInstanceState.getString("export.name");
+            overwriteFolder = savedInstanceState.getString("export.folder");
+        }
+    }
+
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle out) {
+        super.onSaveInstanceState(out);
+        if (pending == null) return;
+        out.putString("export.series", pending.rada());
+        out.putString("export.area", pending.area());
+        out.putLong("export.date", pending.datum());
+        out.putString("export.company", pending.firma());
+        out.putInt("export.count", pending.count());
+        out.putString("export.name", overwriteName);
+        out.putString("export.folder", overwriteFolder);
     }
 
 
@@ -127,46 +148,83 @@ public class ExportPriceListFragment extends Fragment implements OnPaddingChange
             }));
         }
 
-        //posluchač dialogu pro vytvoření zálohy
-        requireActivity().getSupportFragmentManager().setFragmentResultListener(FLAG_DIALOG_FRAGMENT_EXPORT, this, (requestKey, result) -> {
+        getChildFragmentManager().setFragmentResultListener(FLAG_DIALOG_FRAGMENT_EXPORT,
+                getViewLifecycleOwner(), (key, result) -> confirm(result, false));
+        getChildFragmentManager().setFragmentResultListener(FLAG_DIALOG_FRAGMENT_EXPORT_REWRITE,
+                getViewLifecycleOwner(), (key, result) -> confirm(result, true));
+    }
 
-            if (result.getBoolean(YesNoDialogFragment.RESULT)) {
-                ShPBackup shPBackup = new ShPBackup(requireActivity());
-                PriceListSumModel priceListSumModel = exportPriceListAdapter.getSelectedPriceListSumModel();
 
-                DataPriceListSource dataPriceListSource = new DataPriceListSource(requireActivity());
-                dataPriceListSource.open();
-                ArrayList<PriceListModel> priceListModels = dataPriceListSource.readPriceList(priceListSumModel.rada(), "%", "%",
-                        priceListSumModel.firma(), priceListSumModel.area(), String.valueOf(priceListSumModel.datum()), "%");
-                dataPriceListSource.close();
+    private void select(PriceListSumModel item) {
+        if (getChildFragmentManager().isStateSaved()
+                || getChildFragmentManager().findFragmentByTag(YesNoDialogFragment.TAG) != null)
+            return;
+        pending = item;
+        overwriteName = overwriteFolder = null;
+        YesNoDialogFragment.newInstance(getString(R.string.export_price_list_title),
+                        FLAG_DIALOG_FRAGMENT_EXPORT, getResources().getQuantityString(
+                                R.plurals.export_price_list_title_message, item.count(), item.rada(), item.count()))
+                .showNow(getChildFragmentManager(), YesNoDialogFragment.TAG);
+    }
 
-                JSONPriceList jsonPriceList = new JSONPriceList();
-                json = jsonPriceList.buildJSON(priceListSumModel, priceListModels);
-                Files files = new Files();
-                fileName = priceListSumModel.firma() + " "
-                        + priceListSumModel.rada() + " "
-                        + ViewHelper.getSimpleDateFormat().format(priceListSumModel.datum()) + " "
-                        + priceListModels.get(0).getDistribution() + ".json";
 
-                if (files.existJSONFile(requireActivity(), fileName, Uri.parse(shPBackup.get(ShPBackup.FOLDER_BACKUP, RecoverData.DEF_URI)))) {
-                    YesNoDialogFragment yesNoDialogFragment = YesNoDialogFragment.newInstance(getString(R.string.export_price_list_title), FLAG_DIALOG_FRAGMENT_EXPORT_REWRITE
-                            , getResources().getString(R.string.export_price_list_rewrite_file_message, fileName));
-                    yesNoDialogFragment.show(requireActivity().getSupportFragmentManager(), YesNoDialogFragment.TAG);
-                    return;
-                }
-                files.saveJSONFile(requireActivity(), getView(), json, fileName, Uri.parse(shPBackup.get(ShPBackup.FOLDER_BACKUP, RecoverData.DEF_URI)), resultTree);
-            }
-        });
+    private void unavailable() {
+        android.widget.Toast.makeText(requireContext(), "Ceník není dostupný nebo se změnil. Vyberte jej znovu.",
+                android.widget.Toast.LENGTH_LONG).show();
+    }
 
-        //posluchač dialogu pro přepsání souboru
-        requireActivity().getSupportFragmentManager().setFragmentResultListener(FLAG_DIALOG_FRAGMENT_EXPORT_REWRITE, this, (requestKey, result) -> {
 
-            if (result.getBoolean(YesNoDialogFragment.RESULT)) {
-                ShPBackup shPBackup = new ShPBackup(requireActivity());
-                Files files = new Files();
-                files.saveJSONFile(requireActivity(), getView(), json, fileName, Uri.parse(shPBackup.get(ShPBackup.FOLDER_BACKUP, RecoverData.DEF_URI)), resultTree);
-            }
-        });
+    private void confirm(Bundle result, boolean overwrite) {
+        PriceListSumModel item = pending;
+        pending = null;
+        if (!result.getBoolean(YesNoDialogFragment.RESULT)) return;
+        if (item == null || item.rada() == null || item.firma() == null || item.area() == null
+                || overwrite != (overwriteName != null)) {
+            unavailable();
+            return;
+        }
+
+        DataPriceListSource source = new DataPriceListSource(requireContext());
+        source.open();
+        ArrayList<PriceListModel> rows;
+        try {
+            rows = source.readExportPriceList(item);
+        } finally {
+            source.close();
+        }
+        if (rows.isEmpty() || rows.size() != item.count()) {
+            unavailable();
+            return;
+        }
+
+        String fileName = item.firma() + " " + item.rada() + " "
+                + ViewHelper.getSimpleDateFormat().format(item.datum()) + " " + item.area() + ".json";
+        Uri folder = Uri.parse(new ShPBackup(requireActivity()).get(ShPBackup.FOLDER_BACKUP, RecoverData.DEF_URI));
+        Files files = new Files();
+        if (overwrite && (!fileName.equals(overwriteName) || !folder.toString().equals(overwriteFolder))) {
+            unavailable();
+            return;
+        }
+        if (!overwrite && files.existJSONFile(requireActivity(), fileName, folder)) {
+            pending = item;
+            overwriteName = fileName;
+            overwriteFolder = folder.toString();
+            YesNoDialogFragment.newInstance(getString(R.string.export_price_list_title),
+                            FLAG_DIALOG_FRAGMENT_EXPORT_REWRITE,
+                            getString(R.string.export_price_list_rewrite_file_message, fileName))
+                    .show(getChildFragmentManager(), YesNoDialogFragment.TAG);
+            return;
+        }
+        String json = new JSONPriceList().buildJSON(item, rows);
+        files.saveJSONFile(requireActivity(), requireView(), json, fileName, folder, resultTree);
+    }
+
+
+    @Override
+    public void onDestroyView() {
+        recyclerView.setAdapter(null);
+        recyclerView = null;
+        super.onDestroyView();
     }
 
 
@@ -182,7 +240,7 @@ public class ExportPriceListFragment extends Fragment implements OnPaddingChange
         ArrayList<PriceListSumModel> priceListSumModels = dataPriceListSource.readSumPriceList();
         dataPriceListSource.close();
 
-        exportPriceListAdapter = new ExportPriceListAdapter(getContext(), priceListSumModels);
+        ExportPriceListAdapter exportPriceListAdapter = new ExportPriceListAdapter(requireContext(), priceListSumModels, this::select);
         recyclerView.setHasFixedSize(true);
         recyclerView.setAdapter(exportPriceListAdapter);
         recyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));

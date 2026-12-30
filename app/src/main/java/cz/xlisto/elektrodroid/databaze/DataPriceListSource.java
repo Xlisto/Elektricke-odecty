@@ -530,13 +530,22 @@ public class DataPriceListSource {
 
 
     /**
-     * Načte souhrný seznam ceníků podle podle rada a platnost_od
+     * Přesná skupina zvolená pro export. Zástupné znaky jsou běžný text.
+     */
+    public ArrayList<PriceListModel> readExportPriceList(PriceListSumModel item) {
+        return readPriceList("rada = ? AND firma = ? AND distribuce = ? AND platnost_od = ?",
+                new String[]{item.rada(), item.firma(), item.area(), String.valueOf(item.datum())});
+    }
+
+
+    /**
+     * Načte souhrn ceníků po řadách, dodavatelích, územích a počátcích platnosti.
      *
      * @return ArrayList<PriceListSumModel> seznam souhrnu ceníků
      */
     public ArrayList<PriceListSumModel> readSumPriceList() {
         Cursor cursor = database.query(TABLE_NAME_PRICE, new String[]{"rada", "distribuce", "platnost_od", "firma", "count(*)"}, null, null,
-                "rada, platnost_od", null, null);
+                "rada, firma, distribuce, platnost_od", null, null);
         ArrayList<PriceListSumModel> priceListSumModels = new ArrayList<>();
         for (int i = 0; i < cursor.getCount(); i++) {
             cursor.moveToPosition(i);

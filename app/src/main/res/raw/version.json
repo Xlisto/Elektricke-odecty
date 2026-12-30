@@ -1,5 +1,15 @@
 [
   {
+    "version": 169,
+    "date": "30.12.2026",
+    "changes": [
+      "<b>Opravy:</b>",
+      "Opraveno seskupování a výběr ceníků při exportu do JSON – ceníky stejné produktové řady a data platnosti se nyní zobrazují a exportují odděleně podle dodavatele a distribučního území.",
+      "Opraveno zachování vybraného ceníku a potvrzení exportu i přepsání souboru po otočení obrazovky.",
+      "Ošetřen případ, kdy se ceník před potvrzením exportu změní nebo již není v databázi – aplikace nespadne a nevytvoří prázdný soubor."
+    ]
+  },
+  {
     "version": 168,
     "date": "27.12.2026",
     "changes": [
